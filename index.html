@@ -405,7 +405,6 @@ body.playing #kbHint{display:none}
 .btn:not(:disabled):active{transform:translateY(1px) scale(.98)}
 .btn.primary{background:linear-gradient(135deg,#1d1d1d,#000)}
 .finalsong{position:relative;overflow:hidden;background:radial-gradient(120% 140% at 100% 0%,#24304a 0%,#111 55%)}
-.finalsong::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--c1) 0 14.28%,var(--c2) 0 28.57%,var(--c3) 0 42.85%,var(--c4) 0 57.14%,var(--c5) 0 71.42%,var(--c6) 0 85.71%,var(--c7) 0)}
 .pkey{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
 .pkey::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:5px;border-radius:3px;background:var(--kc);opacity:.85}
 .pkey.done::after,.pkey.cur::after{display:none}
@@ -422,7 +421,6 @@ body.playing #kbHint{display:none}
     <button class="brand" id="homeBtn" aria-label="Inicio"><svg viewBox="440 175 190 140" aria-hidden="true"><g stroke="var(--ink)" stroke-width="14" stroke-linecap="round"><line x1="468" y1="187" x2="454" y2="300"/><line x1="503" y1="192" x2="545" y2="192"/><line x1="515" y1="226" x2="571" y2="226"/><line x1="523" y1="262" x2="597" y2="262"/><line x1="537" y1="297" x2="614" y2="297"/></g><circle cx="489" cy="262" r="10" fill="var(--ink)"/></svg><span>arezza</span></button>
     <button class="navtog" id="navTog" aria-label="Minimizar menú" title="Minimizar menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   </div>
-  <div class="rbw" aria-hidden="true"><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i><i style="background:var(--c4)"></i><i style="background:var(--c5)"></i><i style="background:var(--c6)"></i><i style="background:var(--c7)"></i></div>
   <div class="navlist">
     <button class="sn" data-nav="home" style="--nc:var(--c1)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v9M12 4v9M16 4v9"/></svg></span><span>Inicio</span></button>
     <button class="sn" data-nav="songs" style="--nc:var(--c5)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span>Canciones</span></button>
