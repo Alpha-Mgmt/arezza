@@ -9,39 +9,32 @@
 <body>
 <title>Arezza</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Yellowtail&family=Hanken+Grotesk:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: app de una columna (máx 1040px). Inicio = camino de niveles; Nivel = lista de tareas; Lección = pasos + teclado abajo */
 :root{
-  --bg:#F6F5F2; --surface:#FFFFFF; --sunk:#F1EFEA; --ink:#101217; --muted:#5D626D; --line:#E6E3DD;
-  --accent:#F26A1B; --accent-soft:#FFEADB; --on-accent:#FFFFFF;
-  --sun:#E0901A; --sun-soft:#FFF2DC; --good:#1E9B57; --good-soft:#DFF4E7; --bad:#E0393F; --bad-soft:#FDE3E3; --lock:#B3B0A9;
-  --l1:#F26A1B; --l2:#3D6BF2; --l3:#8B5CF0; --l4:#E5397A; --l5:#0E9F8E; --l6:#5E7A1F;
-  --ivory:#FFFFFF; --ebony:#16181D;
-  --shadow:0 1px 2px rgb(16 18 23/.05),0 10px 30px rgb(16 18 23/.06);
-  --ai:linear-gradient(135deg,#FF8A3D,#E5397A);
-  --display:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --body:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --r:20px;
+  /* marca Arezza: 7 colores = 7 notas = 7 niveles */
+  --c1:#F4601E; --c2:#CECE0D; --c3:#088248; --c4:#0C5ECC; --c5:#B93BED; --c6:#F98ACC; --c7:#E50F0D;
+  --bg:#F3F3F1; --surface:#FFFFFF; --sunk:#ECECE8; --ink:#111111; --muted:#5C5C58; --line:#E2E2DD;
+  --accent:#0C5ECC; --accent-soft:#DCE8FA; --on-accent:#FFFFFF;
+  --sun:#F4601E; --sun-soft:#FDE3D3; --good:#088248; --good-soft:#DDF2E7; --bad:#E50F0D; --bad-soft:#FCE0DF; --lock:#B3B3AE;
+  --l1:var(--c1);
+  --ivory:#FFFFFF; --ebony:#111111;
+  --shadow:0 1px 2px rgb(17 17 17/.05),0 8px 24px rgb(17 17 17/.06);
+  --ai:#0C5ECC;
+  --display:"Poppins","Avenir Next",ui-sans-serif,system-ui,sans-serif;
+  --body:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --script:"Yellowtail","Brush Script MT",cursive;
+  --mono:"DM Mono",ui-monospace,Menlo,monospace;
+  --r:22px;
+  color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0D0F13; --surface:#171A20; --sunk:#12151A; --ink:#F2F1EE; --muted:#9AA0AB; --line:#272B33;
-  --accent:#FF8A3D; --accent-soft:#3A2416; --on-accent:#1A0D04;
-  --sun:#FFC247; --sun-soft:#3A2D10; --good:#4CCB83; --good-soft:#12301F; --bad:#FF6970; --bad-soft:#3A1619; --lock:#4E535D;
-  --l1:#FF8A3D; --l2:#7C9BFF; --l3:#B191FF; --l4:#FF7FB0; --l5:#3ED3C0; --l6:#A9C95A;
-  --ivory:#ECEBE7; --ebony:#08090B;
-  --shadow:0 0 0 1px #272B33; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0D0F13; --surface:#171A20; --sunk:#12151A; --ink:#F2F1EE; --muted:#9AA0AB; --line:#272B33;
-  --accent:#FF8A3D; --accent-soft:#3A2416; --on-accent:#1A0D04;
-  --sun:#FFC247; --sun-soft:#3A2D10; --good:#4CCB83; --good-soft:#12301F; --bad:#FF6970; --bad-soft:#3A1619; --lock:#4E535D;
-  --l1:#FF8A3D; --l2:#7C9BFF; --l3:#B191FF; --l4:#FF7FB0; --l5:#3ED3C0; --l6:#A9C95A;
-  --ivory:#ECEBE7; --ebony:#08090B;
-  --shadow:0 0 0 1px #272B33; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
 h1,h2,h3{font-family:var(--display);font-weight:800;margin:0;text-wrap:balance;letter-spacing:-.02em}
+.script{font-family:var(--script);font-weight:400;letter-spacing:0}
+.mono{font-family:var(--mono)}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -49,8 +42,8 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 /* barra superior */
 .appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .appbar .wrap{display:flex;align-items:center;gap:12px;padding-block:10px}
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-.02em;background:none;border:0;padding:0}
-.brand svg{width:30px;height:30px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01em;background:none;border:0;padding:0}
+.brand svg{width:40px;height:30px}
 .chips{margin-left:auto;display:flex;gap:8px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface);border:0;box-shadow:var(--shadow);font-size:13px;font-weight:500;white-space:nowrap}
 .chip b{font-family:var(--display);font-weight:600}
@@ -60,7 +53,7 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 
 .view{padding-block:24px 48px}
 .view[hidden]{display:none!important}
-.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.eyebrow{font-family:var(--mono);font-size:12.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .back{background:none;border:0;padding:6px 0;color:var(--muted);font-weight:500;display:inline-flex;gap:6px;align-items:center}
 .back:hover{color:var(--ink)}
 
@@ -100,7 +93,7 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 .task .ic svg{width:24px;height:24px}
 .task.locked{background:var(--sunk);cursor:default}
 .task.locked .ic{background:transparent;border:1px dashed var(--line);color:var(--lock)}
-.task.done .ic{background:var(--good-soft);color:var(--good)}
+.task.done .ic{background:var(--c1);color:#111}
 .task h3{font-size:17px}
 .task .meta{font-size:13px;color:var(--muted)}
 .task .go{font-weight:700;color:var(--accent);white-space:nowrap}
@@ -130,14 +123,16 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 .card h2{font-size:24px;margin-bottom:6px}
 .card .lead{color:var(--muted);margin:0 0 14px;max-width:62ch}
 .teacher{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start}
+.teacher{background:var(--accent)!important;color:#fff}
 .teacher .face{width:44px;height:44px}
 .teacher .face svg{width:44px;height:44px;display:block}
-.aichip{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--ai);padding:1px 6px;border-radius:6px;vertical-align:1px}
+.aichip{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.04em;color:#111;background:var(--c6);padding:1px 6px;border-radius:6px;vertical-align:1px}
 .typing{display:inline-flex;gap:4px;padding:4px 0}.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
 .teacher .who{font-weight:700;font-size:13px}
-.teacher .who span{font-weight:400;color:var(--muted)}
-.bubble{position:relative;margin-top:6px;background:var(--sunk);border:1px solid transparent;border-radius:6px 18px 18px 18px;min-height:2.6em;padding:10px 12px;font-size:14.5px}
+.teacher .who{font-family:var(--display);font-size:15px}
+.teacher .who span{font-weight:400;color:#DCE8FA;font-family:var(--body);font-size:13px}
+.bubble{position:relative;margin-top:6px;background:#fff;color:var(--ink);border:1px solid transparent;border-radius:6px 18px 18px 18px;min-height:2.6em;padding:10px 12px;font-size:14.5px}
 .bubble.pop{animation:pop .35s ease}
 .bubble.warn{background:var(--sun-soft);border-color:color-mix(in srgb,var(--sun) 40%,transparent)}
 .bubble.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
@@ -155,7 +150,7 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px so
 .seq span.ok{background:var(--good);border-color:var(--good);color:var(--surface)}
 .nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
 .btn{padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
 .btn{border-radius:999px!important;padding:11px 22px!important}
 .btn:disabled{opacity:.45;cursor:default}
 
@@ -254,6 +249,69 @@ body.playing #kbHint{display:none}
 @media (prefers-reduced-motion:reduce){.w.pulse,.bubble.pop{animation:none}}
 .handsvg{width:100%;max-width:420px;height:auto;display:block;margin:4px 0 6px}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:calc(100% - 32px)}
+/* inicio: piano de niveles */
+.homehead{display:flex;flex-wrap:wrap;gap:24px;align-items:stretch;margin-bottom:26px}
+.hh-text{flex:1 1 280px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.hh-text h1{font-size:clamp(38px,5.4vw,56px);line-height:1}
+.hh-text .script{font-size:clamp(30px,3.6vw,40px);color:var(--accent);line-height:1.1}
+.finalsong{flex:1 1 520px;min-width:0;background:var(--ink);color:#fff;border-radius:24px;padding:18px 22px;display:flex;flex-direction:column;gap:10px}
+.fs-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.fs-head b{font-family:var(--display);font-size:19px}
+.fs-head .mono{font-size:12px;color:#BDBDBD}
+.fs-head .script{margin-left:auto;font-size:24px;color:var(--c6)}
+.fs-staff{overflow-x:auto}
+.fs-staff svg{display:block;max-width:100%;height:auto}
+.fs-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:#D6D6D6}
+.fs-foot button{margin-left:auto;border:0;border-radius:999px;background:var(--c2);color:#111;font:700 14px var(--body);padding:9px 16px}
+.pianowrap{overflow-x:auto;overflow-y:hidden;padding:12px 8px 24px;margin-bottom:12px}
+.piano{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;min-width:760px;height:340px}
+.pkey{position:relative;border:0;border-radius:0 0 22px 22px;padding:16px 14px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;text-align:left;background:var(--surface);color:#6B6B68;box-shadow:var(--shadow);font:inherit}
+.pkey .nt{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;color:#CFCFCB}
+.pkey .lv{font-family:var(--mono);font-size:12px}
+.pkey .tt{font-weight:700;font-size:16px;line-height:1.2}
+.pkey .st{font-family:var(--mono);font-size:13px}
+.pkey.done,.pkey.cur{background:var(--kc);color:var(--kf)}
+.pkey.done .nt,.pkey.cur .nt{color:var(--kf)}
+.pkey.cur{transform:translateY(10px);box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--kc)}
+.pkey .go{margin-top:6px;font-weight:700;font-size:14px;background:#fff;color:var(--kc);border-radius:999px;padding:10px 0;text-align:center}
+.pkey .prog{height:6px;border-radius:3px;background:rgb(255 255 255/.35);overflow:hidden}.pkey .prog i{display:block;height:100%;background:#fff;border-radius:3px}
+.pkey.locked{cursor:default}
+.blacks{position:absolute;inset:0 0 auto 0;height:42%;pointer-events:none}
+.blacks i{position:absolute;top:0;width:44px;height:100%;background:var(--ink);border-radius:0 0 10px 10px;transform:translateX(-50%)}
+.demo{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.demo button{border:1px dashed var(--lock);background:transparent;border-radius:999px;padding:7px 14px;font:500 13px var(--mono);color:var(--muted)}
+/* nivel */
+.lvwrap{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
+.lvside{flex:1 1 300px;max-width:420px;background:var(--kc);color:var(--kf);border-radius:26px;padding:24px 28px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden;min-height:420px}
+.lvside .back{color:inherit;font-family:var(--mono);font-size:14px;align-self:flex-start}
+.lvside .eyebrow{color:inherit}
+.lvside h1{font-size:48px;line-height:.98}
+.lvside .script{font-size:32px;line-height:1}
+.lvside p{margin:0;max-width:30ch;font-size:16px}
+.lvside .aid{border-color:currentColor;color:inherit}
+.lvside .deco{position:absolute;right:-24px;bottom:-18px;width:210px;opacity:.22}
+.lvmain{flex:3 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.lvhead{display:flex;align-items:baseline;gap:12px}.lvhead h2{font-size:24px}
+.reward{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;background:var(--ink);color:#fff;border-radius:22px;padding:16px 20px}
+.reward div:first-child{display:flex;flex-direction:column;gap:2px;flex:1 1 200px}
+.reward .mono{font-size:12px;color:#BDBDBD}.reward b{font-family:var(--display);font-size:18px}
+.reward svg{max-width:100%;height:auto}
+/* festejo */
+.prize{position:relative;overflow:hidden;background:var(--c4);color:#fff;min-height:calc(100vh - 62px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:40px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));text-align:center}
+.prize .mono{font-size:14px;letter-spacing:.1em}
+.pz-title{display:flex;flex-direction:column;align-items:center;line-height:.95;color:var(--c6)}
+.pz-title .big{font-family:var(--display);font-weight:800;font-size:clamp(56px,9vw,96px);letter-spacing:-.02em}
+.pz-title .script{font-size:clamp(56px,9vw,92px);margin-top:-6px}
+.pz-stars{display:flex;gap:10px;color:var(--c2)}.pz-stars svg{width:40px;height:40px}.pz-stars svg.off{color:rgb(255 255 255/.25)}
+.pz-card{background:var(--ink);border-radius:26px;padding:18px 24px;width:min(700px,100%);display:flex;flex-direction:column;gap:10px;text-align:left}
+.pz-card .row{display:flex;align-items:baseline;gap:12px}.pz-card b{font-family:var(--display);font-size:19px}.pz-card .mono{margin-left:auto;font-size:12px;color:#BDBDBD;letter-spacing:0}
+.pz-card svg{max-width:100%;height:auto;display:block}
+.pz-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.pz-actions button{border:0;border-radius:999px;padding:15px 26px;font:700 16px var(--body)}
+.pz-actions .pz-y{background:var(--c2);color:#111}.pz-actions .pz-w{background:#fff;color:var(--c4)}
+.flower{position:absolute;pointer-events:none}
+.pzbars{position:absolute;right:60px;bottom:70px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}.pzbars i{height:14px;border-radius:7px;background:var(--c2)}
+@media (max-width:700px){.flower,.pzbars{display:none}}
 /* tus canciones */
 .mysongs{background:var(--surface);box-shadow:var(--shadow);border-radius:var(--r);padding:18px 20px;margin-bottom:18px;display:grid;gap:12px}
 .ms-head{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -279,12 +337,12 @@ body.playing #kbHint{display:none}
 <header class="appbar">
   <div class="wrap">
     <button class="brand" id="homeBtn" aria-label="Inicio">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--ink)"/><path d="M9 25 16 7l7 18" fill="none" stroke="var(--bg)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="11.6" y="17" width="8.8" height="3.6" rx="1.2" fill="#FF8A3D"/></svg>
-      Arezza
+      <svg viewBox="440 175 190 140" aria-hidden="true"><g stroke="var(--ink)" stroke-width="14" stroke-linecap="round"><line x1="468" y1="187" x2="454" y2="300"/><line x1="503" y1="192" x2="545" y2="192"/><line x1="515" y1="226" x2="571" y2="226"/><line x1="523" y1="262" x2="597" y2="262"/><line x1="537" y1="297" x2="614" y2="297"/></g><circle cx="489" cy="262" r="10" fill="var(--ink)"/></svg>
+      arezza
     </button>
     <div class="chips">
-      <span class="chip"><span class="dot"></span><b>3</b> días seguidos</span>
-      <span class="chip xp"><b id="xp">120</b> XP</span>
+      <span class="chip mono">racha · 3 días</span>
+      <span class="chip xp mono"><b id="xp">120</b> xp</span>
       <span class="avatar" aria-label="Tu perfil">A</span>
     </div>
   </div>
@@ -292,13 +350,19 @@ body.playing #kbHint{display:none}
 
 <!-- INICIO -->
 <main class="view wrap" id="vHome">
-  <div class="hello">
-    <div>
+  <section class="homehead">
+    <div class="hh-text">
       <div class="eyebrow">Tu camino</div>
-      <h1>Hola, sigamos tocando</h1>
-      <p>Cada nivel te quita una ayuda. Empiezas con nombres, dedos y guía en el teclado, y terminas leyendo partitura sola.</p>
+      <h1>Cada tecla,<br>un nivel.</h1>
+      <span class="script">aprende a tu ritmo</span>
     </div>
-  </div>
+    <div class="finalsong" aria-labelledby="fsTitleLbl">
+      <div class="fs-head"><b id="fsTitleLbl">Tu canción final</b><span class="mono" id="fsCount"></span><span class="script" id="fsTitle">¿cuál será?</span></div>
+      <div class="fs-staff" id="fsStaff"></div>
+      <div class="fs-foot"><span>Cada nivel que terminas te regala un compás. En el Nivel 7 la tocas completa.</span><button id="fsPlay">Escuchar lo que llevas</button></div>
+    </div>
+  </section>
+  <div class="pianowrap"><div class="piano" id="piano" role="list" aria-label="Niveles"></div></div>
   <section class="mysongs" aria-labelledby="msTitle">
     <div class="ms-head">
       <div><div class="eyebrow">Tus canciones</div><h2 id="msTitle">Practica tus propias partituras</h2>
@@ -308,22 +372,40 @@ body.playing #kbHint{display:none}
     <div class="ms-list" id="msList"></div>
     <div class="ms-msg" id="msMsg"></div>
   </section>
-  <div class="path" id="path"></div>
-  <div class="legend"><b>Cómo funcionan las ayudas:</b> en el Nivel 1 ves el nombre de cada nota, el dedo y la tecla iluminada. En cada nivel nuevo se apaga una. Siempre puedes prenderlas o apagarlas tú en la partitura.</div>
+  <div class="demo"><span>Prototipo:</span><button id="demoNext">Simular nivel completado</button><button id="demoReset">Reiniciar progreso</button></div>
 </main>
 
 <!-- NIVEL -->
 <main class="view wrap" id="vLevel" hidden>
-  <button class="back" data-go="home">← Niveles</button>
-  <div class="lhead">
-    <div class="badge">1</div>
-    <div>
-      <div class="eyebrow">Nivel 1 · Primeros pasos</div>
-      <h1>Tus primeras notas</h1>
+  <div class="lvwrap">
+    <aside class="lvside" style="--kc:var(--c1);--kf:#111">
+      <button class="back" data-go="home">← tu camino</button>
+      <div class="eyebrow">Nivel 1 · tecla Do</div>
+      <h1>Primeros<br>pasos</h1>
+      <span class="script">tus primeras notas</span>
       <p>Encuentra el Do central, coloca la mano y toca tu primera canción.</p>
-    </div>
+      <div class="aids"><span class="aid">nombres</span><span class="aid">dedos</span><span class="aid">guía</span><span class="aid">conteo</span></div>
+      <svg class="deco" viewBox="440 175 190 140" aria-hidden="true"><g stroke="currentColor" stroke-width="13" stroke-linecap="round"><line x1="468" y1="187" x2="454" y2="300"/><line x1="503" y1="192" x2="545" y2="192"/><line x1="515" y1="226" x2="571" y2="226"/><line x1="523" y1="262" x2="597" y2="262"/><line x1="537" y1="297" x2="614" y2="297"/></g><circle cx="489" cy="262" r="9" fill="currentColor"/></svg>
+    </aside>
+    <section class="lvmain">
+      <div class="lvhead"><h2>Tareas</h2><span class="mono" id="lvCount"></span></div>
+      <div class="tasks" id="tasks"></div>
+      <div class="reward"><div><span class="mono">TU PREMIO AL TERMINAR</span><b>El compás 1 de tu canción final</b></div><div id="lvStaff"></div></div>
+    </section>
   </div>
-  <div class="tasks" id="tasks"></div>
+</main>
+
+<!-- FESTEJO -->
+<main class="prize" id="vPrize" hidden>
+  <svg class="flower" style="left:70px;top:60px" width="110" height="110" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#CECE0D"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
+  <svg class="flower" style="right:100px;top:110px;transform:rotate(20deg)" width="64" height="64" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#F98ACC"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
+  <svg class="flower" style="left:130px;bottom:80px;transform:rotate(-15deg)" width="76" height="76" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#F98ACC"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
+  <div class="pzbars" aria-hidden="true"><i style="width:120px"></i><i style="width:160px"></i><i style="width:90px"></i></div>
+  <div class="mono" id="pzEyebrow">NIVEL 1 · TECLA DO</div>
+  <div class="pz-title"><span class="big" id="pzBig">¡NIVEL 1</span><span class="script">completado!</span></div>
+  <div class="pz-stars" id="pzStars" role="img"></div>
+  <div class="pz-card"><div class="row"><b id="pzMsg">Desbloqueaste el compás 1</b><span class="mono" id="pzCount">1 de 8</span></div><div id="pzStaff"></div></div>
+  <div class="pz-actions"><button class="pz-y" id="pzPlay">Escuchar mi canción hasta ahora</button><button class="pz-w" id="pzNext" data-go="home">Volver a tu camino →</button></div>
 </main>
 
 <!-- LECCIÓN -->
@@ -338,9 +420,9 @@ body.playing #kbHint{display:none}
     <section class="card" id="stepBody"></section>
     <aside class="side-col">
       <div class="card teacher">
-        <div class="face"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="aig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="#E5397A"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#aig)"/><path d="M4 21h4l2.5-6 2.5 6L16 6l3 15 2.5-6 2.5 6h4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="face"><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#fff"/><g transform="translate(7 9) scale(.155)"><g stroke="#0C5ECC" stroke-width="16" stroke-linecap="round" transform="translate(-440 -175)"><line x1="468" y1="187" x2="454" y2="300"/><line x1="503" y1="192" x2="545" y2="192"/><line x1="515" y1="226" x2="571" y2="226"/><line x1="523" y1="262" x2="597" y2="262"/><line x1="537" y1="297" x2="614" y2="297"/></g><circle cx="49" cy="87" r="11" fill="#0C5ECC"/></g></svg></div>
         <div>
-          <div class="who">Arezza <b class="aichip">AI</b> <span>· tu guía</span></div>
+          <div class="who">arezza <b class="aichip">AI</b> <span>· tu guía</span></div>
           <div class="bubble" id="bubble">Hola, soy Arezza. Te voy guiando paso a paso.</div>
         </div>
       </div>
@@ -399,13 +481,28 @@ const SONG_TIPS = {
 };
 
 const LEVELS = [
-  { n: 1, t: 'Primeros pasos', d: 'Do central, posición de la mano y tus primeras 5 notas', c: 'var(--l1)', prog: [0, 5], aids: ['nombres','dedos','guía','conteo'] },
-  { n: 2, t: 'Ritmo básico', d: 'Negras, blancas, redondas y el metrónomo', c: 'var(--l2)', aids: ['nombres','dedos','conteo','-guía'] },
-  { n: 3, t: 'Leer sin nombres', d: 'Las notas ya no tienen etiqueta: lees el pentagrama', c: 'var(--l3)', aids: ['dedos','conteo','-nombres','-guía'] },
-  { n: 4, t: 'Corcheas y puntillos', d: 'Ritmos más rápidos y notas que duran "y medio"', c: 'var(--l4)', aids: ['dedos','-conteo','-nombres','-guía'] },
-  { n: 5, t: 'Armaduras: Sol mayor', d: 'Tu primer sostenido: Fa♯ en toda la canción', c: 'var(--l5)', aids: ['dedos','-conteo','-nombres','-guía'] },
-  { n: 6, t: 'Las dos manos', d: 'La izquierda acompaña mientras la derecha canta', c: 'var(--l6)', aids: ['-dedos','-conteo','-nombres','-guía'] }
+  { n: 1, note: 'Do', t: 'Primeros pasos', c: '#F4601E', f: '#111' },
+  { n: 2, note: 'Re', t: 'Ritmo básico', c: '#CECE0D', f: '#111' },
+  { n: 3, note: 'Mi', t: 'Leer sin nombres', c: '#088248', f: '#fff' },
+  { n: 4, note: 'Fa', t: 'Corcheas y puntillos', c: '#0C5ECC', f: '#fff' },
+  { n: 5, note: 'Sol', t: 'Armaduras', c: '#B93BED', f: '#111' },
+  { n: 6, note: 'La', t: 'Las dos manos', c: '#F98ACC', f: '#111' },
+  { n: 7, note: 'Si', t: 'Tu canción final', c: '#E50F0D', f: '#fff' }
 ];
+// cancion final secreta (Jingle Bells, dominio publico): 8 compases, uno por nivel y el nivel 7 da los dos ultimos
+const FINAL_TITLE = 'Jingle Bells';
+const FINAL = [
+  ['E4','q',0],['E4','q',0],['E4','h',0],
+  ['E4','q',1],['E4','q',1],['E4','h',1],
+  ['E4','q',2],['G4','q',2],['C4','q',2],['D4','q',2],
+  ['E4','w',3],
+  ['F4','q',4],['F4','q',4],['F4','q',4],['F4','q',4],
+  ['F4','q',5],['E4','q',5],['E4','q',5],['E4','q',5],
+  ['E4','q',6],['D4','q',6],['D4','q',6],['E4','q',6],
+  ['D4','h',7],['G4','h',7]
+].map(([p, d, bar]) => ({ p, d, bar, f: 0, m: toMidi(p) }));
+const barColor = b => LEVELS[Math.min(b, 6)].c;
+const barsUnlocked = lv => lv >= 7 ? 8 : lv;
 const TASKS = [
   { id: '1.1', t: 'Tus primeras 5 notas', meta: 'Lección · 8 min · Do, Re, Mi, Fa, Sol', ic: 'book', open: true },
   { id: '1.2', t: 'La mano sin mirar', meta: 'Práctica · 5 min · escalas de 5 notas', ic: 'hand' },
@@ -423,33 +520,100 @@ const ICONS = {
 };
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
 
-let progress = { '1.1': 0 };   // estrellas ganadas
+let progress = { '1.1': 0, levels: 0, stars: {} };   // estrellas y niveles completados
 try { const s = JSON.parse(localStorage.getItem('arezza-progress') || 'null'); if (s) progress = s; } catch (e) {}
 const saveProg = () => { try { localStorage.setItem('arezza-progress', JSON.stringify(progress)); } catch (e) {} };
+progress.stars = progress.stars || {}; progress.levels = Math.max(progress.levels || 0, progress['1.1'] > 0 ? 1 : 0);
 
 // ================= vistas =================
 const $ = id => document.getElementById(id);
 function show(v) {
-  ['vHome','vLevel','vLesson'].forEach(id => $(id).hidden = id !== v);
+  ['vHome','vLevel','vLesson','vPrize'].forEach(id => $(id).hidden = id !== v);
   window.scrollTo(0, 0);
   if (v !== 'vLesson') { stopAll(); document.body.classList.remove('playing'); }
 }
-function renderHome() {
-  const done = progress['1.1'] > 0 ? 1 : 0;
-  $('path').innerHTML = LEVELS.map((L, i) => {
-    const open = i === 0;
-    const aids = L.aids.map(a => '<span class="aid' + (a[0] === '-' ? ' off' : '') + '">' + a.replace('-', '') + '</span>').join('');
-    const side = open
-      ? '<span class="pill">En curso</span><span>' + done + ' de 5 tareas</span><span class="bar"><i style="width:' + (done / 5 * 100) + '%"></i></span>'
-      : '<span class="pill lock">Bloqueado</span><span>termina el nivel ' + (L.n - 1) + '</span>';
-    return '<button class="lvl' + (open ? ' on' : ' locked') + '" style="--c:' + L.c + '" ' + (open ? 'data-go="level"' : 'aria-disabled="true"') + '>' +
-      '<span class="badge">' + (open ? L.n : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>') + '</span>' +
-      '<span><span class="eyebrow">Nivel ' + L.n + '</span><h3>' + L.t + '</h3><p>' + L.d + '</p><span class="aids">' + aids + '</span></span>' +
-      '<span class="side">' + side + '</span></button>';
-  }).join('');
+// pentagrama de la cancion final: compases desbloqueados en el color de su nivel
+function songStaff(W, H, unlocked, newBars) {
+  const gap = H / 12, top = H * .2, bot = top + 4 * gap, bw = W / 8, line = '#5A5A5A';
+  let o = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Tu canción final: ' + unlocked + ' de 8 compases">';
+  for (let k = 0; k < 5; k++) o += '<line x1="0" x2="' + W + '" y1="' + (top + k * gap) + '" y2="' + (top + k * gap) + '" stroke="' + line + '"/>';
+  const rx = Math.max(3.5, gap * .58), ry = rx * .72;
+  for (let b = 0; b < 8; b++) {
+    const x0 = b * bw, c = barColor(b), open = b < unlocked, isNew = newBars && newBars.includes(b);
+    if (b) o += '<line x1="' + x0 + '" x2="' + x0 + '" y1="' + top + '" y2="' + bot + '" stroke="' + line + '"/>';
+    if (isNew) o += '<rect x="' + (x0 + 3) + '" y="' + (top - gap * 1.8) + '" width="' + (bw - 6) + '" height="' + (bot - top + gap * 3.6) + '" rx="' + gap + '" fill="' + c + '" opacity=".22"/>';
+    if (open) o += '<rect x="' + (x0 + bw * .12) + '" y="' + (bot + gap * 1.6) + '" width="' + (bw * .76) + '" height="' + (gap * .9) + '" rx="' + (gap * .45) + '" fill="' + c + '"/>';
+    const ns = FINAL.filter(n => n.bar === b); let acc = 0;
+    ns.forEach(n => {
+      const D = DUR[n.d], cx = x0 + bw * (.18 + .66 * (acc / 4)), cy = bot - (dia(n.p) - 30) * gap / 2; acc += D.beats;
+      if (open) {
+        const hollow = D.hollow;
+        o += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="' + (hollow ? 'none' : c) + '" stroke="' + c + '" stroke-width="' + (hollow ? 2 : 0) + '"/>';
+        if (D.stem) o += '<line x1="' + (cx + rx - .8) + '" x2="' + (cx + rx - .8) + '" y1="' + cy + '" y2="' + (cy - gap * 3.2) + '" stroke="' + c + '" stroke-width="1.6"/>';
+      } else o += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="none" stroke="#4A4A4A" stroke-width="1.3" stroke-dasharray="2 2"/>';
+      if (dia(n.p) <= 28) o += '<line x1="' + (cx - rx - 3) + '" x2="' + (cx + rx + 3) + '" y1="' + (bot + gap) + '" y2="' + (bot + gap) + '" stroke="' + line + '"/>';
+    });
+    if (isNew) { const fx = x0 + bw - gap * 1.2, fy = top - gap * 1.4, r = gap * .45; o += '<g fill="#F98ACC">' + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, d]) => '<circle cx="' + (fx + a * r * 1.2) + '" cy="' + (fy + d * r * 1.2) + '" r="' + r + '"/>').join('') + '<circle cx="' + fx + '" cy="' + fy + '" r="' + (r * .9) + '"/></g>'; }
+  }
+  return o + '<line x1="' + (W - 1) + '" x2="' + (W - 1) + '" y1="' + top + '" y2="' + bot + '" stroke="' + line + '" stroke-width="2"/></svg>';
 }
+function playFinal() {
+  const u = barsUnlocked(progress.levels); if (!u) { toast('Todavía no tienes compases. Termina el Nivel 1.'); return; }
+  ensureCtx(); const spb = 60 / 100; let t = ctx.currentTime + .1;
+  FINAL.filter(n => n.bar < u).forEach(n => { tone(n.m, DUR[n.d].beats * spb * .9, t); t += DUR[n.d].beats * spb; });
+}
+function renderHome() {
+  const lv = progress.levels, u = barsUnlocked(lv);
+  $('fsStaff').innerHTML = songStaff(640, 150, u);
+  $('fsCount').textContent = 'secreta · ' + u + ' de 8 compases';
+  $('fsTitle').textContent = u >= 8 ? FINAL_TITLE : '¿cuál será?';
+  const keys = LEVELS.map(L => {
+    const done = L.n <= lv, cur = L.n === lv + 1, st = progress.stars[L.n] || 0;
+    const cls = done ? 'done' : cur ? 'cur' : 'locked';
+    const extra = done ? '<span class="st">' + '★'.repeat(st || 3) + '☆'.repeat(3 - (st || 3)) + ' completo</span>'
+      : cur ? (L.n === 1 ? '<span class="prog"><i style="width:' + (progress['1.1'] ? 20 : 0) + '%"></i></span>' : '') + '<span class="go">' + (L.n === 7 ? 'Tocar' : 'Continuar') + '</span>'
+      : '<span class="st">bloqueado</span>';
+    return '<button class="pkey ' + cls + '" role="listitem" data-lv="' + L.n + '" style="--kc:' + L.c + ';--kf:' + L.f + '"' + (cls === 'locked' ? ' aria-disabled="true"' : '') + '>' +
+      '<span class="nt">' + L.note + '</span><span class="lv">NIVEL ' + L.n + '</span><span class="tt">' + L.t + '</span>' + extra + '</button>';
+  }).join('');
+  $('piano').innerHTML = keys + '<div class="blacks" aria-hidden="true">' + [1, 2, 4, 5, 6].map(k => '<i style="left:calc(' + k + ' * (100% + 8px) / 7 - 4px)"></i>').join('') + '</div>';
+}
+$('piano').addEventListener('click', e => {
+  const k = e.target.closest('[data-lv]'); if (!k || k.classList.contains('locked')) return;
+  const n = +k.dataset.lv;
+  if (n === 1) { renderLevel(); show('vLevel'); return; }
+  if (n === 7) { openFinal(); return; }
+  toast('Las lecciones del Nivel ' + n + ' todavía no existen en este prototipo.');
+});
+function openFinal() {
+  PLAY = { id: 'final', title: 'Tu canción final · ' + FINAL_TITLE, beats: 4, beatType: 4,
+    tips: { 0: 'Esta es tu canción final: ' + FINAL_TITLE + '. Ya la conoces por partes, ahora tócala completa.' },
+    song: autoFinger(FINAL.map(n => Object.assign({}, n, { f: 0 }))) };
+  lessonHeader(); show('vLesson'); goStep(4);
+}
+function showPrize(n, stars) {
+  const L = LEVELS[n - 1], u = barsUnlocked(n), nb = n >= 7 ? [6, 7] : [n - 1];
+  $('pzEyebrow').textContent = 'NIVEL ' + n + ' · TECLA ' + L.note.toUpperCase();
+  $('pzBig').textContent = '¡NIVEL ' + n;
+  $('pzStars').innerHTML = [0, 1, 2].map(i => STAR.replace('<svg', '<svg class="' + (i < stars ? '' : 'off') + '"')).join('');
+  $('pzStars').setAttribute('aria-label', stars + ' de 3 estrellas');
+  $('pzMsg').textContent = n >= 7 ? 'Desbloqueaste los últimos compases: ¡es ' + FINAL_TITLE + '!' : 'Desbloqueaste el compás ' + n;
+  $('pzCount').textContent = u + ' de 8';
+  $('pzStaff').innerHTML = songStaff(660, 120, u, nb);
+  $('pzNext').textContent = n < 7 ? 'Siguiente tecla: ' + LEVELS[n].note + ' →' : 'Volver a tu camino →';
+  show('vPrize');
+}
+$('pzPlay').onclick = playFinal;
+$('fsPlay').onclick = playFinal;
+$('demoNext').onclick = () => {
+  if (progress.levels >= 7) { toast('Ya completaste los 7 niveles.'); return; }
+  progress.levels++; progress.stars[progress.levels] = 3; saveProg(); showPrize(progress.levels, 3);
+};
+$('demoReset').onclick = () => { progress = { '1.1': 0, levels: 0, stars: {} }; saveProg(); renderHome(); toast('Progreso reiniciado.'); };
 function renderLevel() {
   const st = progress['1.1'] || 0;
+  $('lvCount').textContent = (st ? 1 : 0) + ' de 5';
+  $('lvStaff').innerHTML = songStaff(300, 76, barsUnlocked(progress.levels));
   $('tasks').innerHTML = TASKS.map((T, i) => {
     const unlocked = T.open || (i === 1 && st > 0);
     const done = T.id === '1.1' && st > 0;
@@ -982,13 +1146,16 @@ function s5() {
     finished = true; clearKb(); holdKey(null); $('kbNow').innerHTML = ''; document.body.classList.remove('playing');
     if (metro) { clearInterval(metro); metro = null; }
     const stars = misses === 0 && early <= 1 ? 3 : misses <= 3 && early <= 4 ? 2 : 1;
-    if (lesson) { progress['1.1'] = Math.max(progress['1.1'] || 0, stars); saveProg(); $('xp').textContent = 120 + stars * 10; }
+    let firstWin = false;
+    if (lesson) { progress['1.1'] = Math.max(progress['1.1'] || 0, stars); if (progress.levels < 1) { progress.levels = 1; firstWin = true; } progress.stars[1] = Math.max(progress.stars[1] || 0, stars); saveProg(); $('xp').textContent = 120 + stars * 10; }
+    if (PLAY.id === 'final' && progress.levels < 7) { progress.levels = 7; progress.stars[7] = stars; saveProg(); }
     say(stars === 3 ? (lesson ? '¡Perfecta! Sin fallos y con buen ritmo. Ya tocaste tu primera canción completa.' : '¡Perfecta! Sin fallos y con buen ritmo.') : stars === 2 ? '¡Muy bien! La terminaste. Repítela una vez más para ganar las 3 estrellas.' : 'La terminaste, y eso es lo importante. Vuelve a intentarla más despacio: baja el tempo.', 'ok');
     $('stepBody').innerHTML = '<div class="result"><div class="eyebrow">' + (lesson ? 'Lección 1.1 completa' : 'Canción completa') + '</div>' +
       '<div class="big-stars">' + [0, 1, 2].map(i => STAR.replace('<svg', '<svg class="' + (i < stars ? '' : 'off') + '"')).join('') + '</div>' +
       '<h2>' + (stars === 3 ? '¡Perfecto!' : stars === 2 ? '¡Muy bien!' : '¡Terminaste!') + '</h2>' +
       '<p>' + total + ' notas · ' + misses + (misses === 1 ? ' fallo · ' : ' fallos · ') + early + (early === 1 ? ' vez' : ' veces') + ' muy pronto.' + (lesson ? ' Desbloqueaste la tarea 1.2.' : '') + '</p>' +
-      '<div class="nav"><button class="btn" id="again">Repetir</button><button class="btn primary" data-go="' + (lesson ? 'level' : 'home') + '">' + (lesson ? 'Volver al nivel' : 'Volver al inicio') + '</button></div></div>';
+      '<div class="nav"><button class="btn" id="again">Repetir</button>' + (firstWin ? '<button class="btn primary" id="seePrize">Ver mi premio →</button>' : '<button class="btn primary" data-go="' + (lesson ? 'level' : 'home') + '">' + (lesson ? 'Volver al nivel' : 'Volver al inicio') + '</button>') + '</div></div>';
+    if (firstWin) $('seePrize').onclick = () => showPrize(1, stars);
     $('again').onclick = () => goStep(4);
   }
   draw(); setGuide(); scrollKbTo(SONG[playable(0)] ? SONG[playable(0)].m : 60); tipFor(0); toggleMetro();
