@@ -473,7 +473,11 @@ $('homeBtn').onclick = () => { renderHome(); show('vHome'); };
 // Arezza AI: muestra "escribiendo..." y luego el texto letra por letra
 let sayTok = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastSay = 0;
+// habla solo si ya paso un rato desde el ultimo mensaje (para no escribir en cada nota)
+function sayCalm(t, kind, gap) { if (performance.now() - lastSay < (gap || 7000)) return false; say(t, kind); return true; }
 function say(t, kind) {
+  lastSay = performance.now();
   const b = $('bubble'), tok = ++sayTok;
   b.className = 'bubble' + (kind ? ' ' + kind : '');
   if (calm) { b.textContent = t; return; }
@@ -855,7 +859,7 @@ function s5() {
     '</div>' +
     '<div class="sheet" id="song"></div>' +
     '<div class="hud"><div class="now" id="now">Mi</div><div><div class="dur" id="durTxt"></div><div class="beats" id="hb"></div><div class="sub" id="hsub"></div></div></div>' +
-    '<div class="nav"><div class="score">Notas <b id="sIdx">0/30</b> · Fallos <b id="sMiss">0</b> · Muy pronto <b id="sEarly">0</b></div><button class="btn" id="restart">Empezar de nuevo</button></div>';
+    '<div class="nav"><div class="score">Notas <b id="sIdx">0/30</b> · Fallos <b id="sMiss">0</b> · Muy pronto <b id="sEarly">0</b></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="repBar">Repetir compás</button><button class="btn" id="restart">Empezar de nuevo</button></span></div>';
   $('sideExtra').innerHTML = '<div class="eyebrow">Ajustes</div><div class="toggles" style="margin-top:6px">' +
     '<label class="tg">Filtro de voz <select id="vf" class="sel">' + [['normal','Normal'],['fuerte','Fuerte'],['off','Apagado (v1)']].map(([v, t]) => '<option value="' + v + '"' + (filtro === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
     '<label class="tg"><input type="checkbox" id="ao"' + (anyOct ? ' checked' : '') + '> Cualquier octava</label></div>' +
@@ -883,6 +887,7 @@ function s5() {
   });
   $('bpm').oninput = e => { bpm = +e.target.value; $('bpmv').textContent = bpm; if (metro) { toggleMetro(); toggleMetro(); } };
   $('restart').onclick = () => goStep(4);
+  $('repBar').onclick = () => repeatBar();
 
   function toggleMetro() {
     if (metro) { clearInterval(metro); metro = null; }
@@ -908,7 +913,16 @@ function s5() {
     $('kbNow').innerHTML = (n.rest ? 'Pausa' : esN(n.m) + oct(n.m)) + (n.f && !n.rest ? ' <span class="fgb" title="Dedo">' + n.f + '</span>' : '') +
       ' <span style="font-weight:500;color:var(--muted)">' + D.name + '</span> <span class="beats" id="kbBeats">' + beatDots(D.beats) + '</span>';
   }
-  function tipFor(i) { if (SONG_TIPS[i]) say(SONG_TIPS[i]); }
+  function tipFor(i) { if (SONG_TIPS[i]) sayCalm(SONG_TIPS[i], null, 4000); }
+  // compas de cada nota (para "repite este compas")
+  const barOf = []; { let acc = 0; SONG.forEach((n, i) => { barOf[i] = n.bar !== undefined ? n.bar : Math.floor(acc / (PLAY.beats || 4) + 1e-6); acc += DUR[n.d].beats; }); }
+  const missAt = {}, barMiss = {}, barWarned = {};
+  function repeatBar() {
+    const b = barOf[Math.min(idx, SONG.length - 1)], first = barOf.indexOf(b);
+    hold = null; holdKey(null); idx = playable(first);
+    paint(); setGuide();
+    say('Va otra vez desde el inicio del compás. Tócalo despacio, sin prisa.');
+  }
   function holdKey(i) {   // marca en el teclado la tecla que estas sosteniendo
     document.querySelectorAll('.kb .holding').forEach(k => { k.classList.remove('holding'); k.style.removeProperty('--p'); });
     if (i === null || SONG[i].rest) return null;
@@ -946,18 +960,20 @@ function s5() {
       flash(m, true); streak++;
       if (hold) {
         const p = (performance.now() - hold.start) / hold.dur, prev = SONG[hold.i], D = DUR[prev.d];
-        if (p < .75) { early++; streak = 0; say(prev.rest ? '¡Un poquito pronto! Era un silencio de ' + D.name + ': espera a que se llene la barrita.' : '¡Un poquito pronto! La ' + esN(prev.m) + ' era ' + D.name + ': dura ' + beatsTxt(D.beats) + '. Espera a que se llene la barrita.', 'warn'); }
+        if (p < .75) { early++; streak = 0; if (early === 1 || early % 4 === 0) sayCalm(prev.rest ? '¡Un poquito pronto! Era un silencio de ' + D.name + ': espera a que se llene la barrita.' : '¡Un poquito pronto! La ' + esN(prev.m) + ' era ' + D.name + ': dura ' + beatsTxt(D.beats) + '. Espera a que se llene la barrita.', 'warn', 3000); }
         const pf = $('pf' + hold.i); if (pf) pf.setAttribute('width', 20);
         hold = null;
       }
       startHold(T);
-      if (!SONG_TIPS[T] && streak === 6) say('¡Vas muy bien! Sigue así, sin prisa.', 'ok');
     } else {
       if (hold && !SONG[hold.i].rest && same(m, SONG[hold.i].m)) return;   // la misma nota que suena, no cuenta
       flash(m, false); misses++; streak = 0;
       const dir = dia(n.p) - (dia(NAMES[m % 12][0] + n.p.slice(-1)));
       const where = dir > 0 ? 'más a la derecha' : 'más a la izquierda';
-      say('Esa fue ' + esN(m) + '. Buscamos ' + esN(n.m) + ': está ' + where + (n.f ? ', con el dedo ' + n.f : '') + '.', 'bad');
+      // solo hablamos si el error se repite: 2 veces en la misma nota, o 3 en el mismo compas
+      missAt[T] = (missAt[T] || 0) + 1; const bb = barOf[T]; barMiss[bb] = (barMiss[bb] || 0) + 1;
+      if (barMiss[bb] >= 3 && !barWarned[bb]) { barWarned[bb] = 1; say('Este compás se está complicando. Dale a "Repetir compás" o baja el tempo un poco.', 'bad'); }
+      else if (missAt[T] === 2) say('Buscamos ' + esN(n.m) + ': está ' + where + (n.f ? ', con el dedo ' + n.f : '') + '.', 'bad');
       $('sMiss').textContent = misses;
       const g = $('n' + T); if (g) { g.classList.add('bad'); setTimeout(() => g.classList.remove('bad'), 400); }
     }
@@ -1110,27 +1126,53 @@ function parseMidi(B, name) {
   for (let t = 0; t < ntr && p + 8 <= B.length; t++) {
     const id = str(4), len = r32(), end = Math.min(B.length, p + len);
     if (id !== 'MTrk') { p = end; continue; }
-    let tick = 0, rs = 0; const ons = [];
+    let tick = 0, rs = 0; const ons = [], open = {};
     while (p < end) {
       tick += vlq();
       let st = B[p]; if (st & 0x80) { p++; if (st < 0xf0) rs = st; } else st = rs;
       if (st === 0xff) { const ty = B[p++], l = vlq(); if (ty === 0x58 && !ons.length && tick === 0) { beats = B[p]; beatType = Math.pow(2, B[p + 1]); } if (ty === 0x59) fifths = (B[p] << 24) >> 24; p += l; }
       else if (st === 0xf0 || st === 0xf7) { p += vlq(); }
-      else { const ty = st & 0xf0, ch = st & 15, a = B[p++], b = (ty === 0xc0 || ty === 0xd0) ? 0 : B[p++]; if (ch !== 9 && ty === 0x90 && b > 0) ons.push({ tick, m: a }); }
+      else {
+        const ty = st & 0xf0, ch = st & 15, a = B[p++], b = (ty === 0xc0 || ty === 0xd0) ? 0 : B[p++];
+        if (ch === 9) continue;                                   // bateria, no
+        const key = ch + ':' + a;
+        if (ty === 0x90 && b > 0) { const n = { on: tick, off: null, m: a }; ons.push(n); (open[key] = open[key] || []).push(n); }
+        else if (ty === 0x80 || (ty === 0x90 && b === 0)) { const q = open[key]; if (q && q.length) q.shift().off = tick; }
+      }
     }
+    ons.forEach(n => { if (n.off === null) n.off = n.on + div; });
     p = end; if (ons.length) tracks.push(ons);
   }
   if (!tracks.length) throw new Error('El MIDI no trae notas.');
   // la melodia suele ser la pista mas aguda con suficientes notas
-  const cand = tracks.filter(t => t.length >= 8); const pool = cand.length ? cand : tracks;
-  const mel = pool.reduce((a, t) => (t.reduce((s, x) => s + x.m, 0) / t.length > a.reduce((s, x) => s + x.m, 0) / a.length ? t : a));
-  mel.sort((a, b) => a.tick - b.tick);
-  const tol = div / 16, groups = [];
-  mel.forEach(o => { const g = groups[groups.length - 1]; if (g && o.tick - g.tick <= tol) g.m = Math.max(g.m, o.m); else groups.push({ tick: o.tick, m: o.m }); });
-  const barLen = div * beats * 4 / beatType;
-  const notes = groups.map((g, i) => {
-    const nx = groups[i + 1] ? groups[i + 1].tick : g.tick + div;
-    return { p: nameOf(g.m), d: quant(Math.min(4, (nx - g.tick) / div)), f: 0, bar: Math.floor((g.tick - groups[0].tick) / barLen) };
+  const avg = t => t.reduce((s, x) => s + x.m, 0) / t.length;
+  const cand = tracks.filter(t => t.length >= 8), pool = cand.length ? cand : tracks;
+  const mel = pool.reduce((a, t) => avg(t) > avg(a) ? t : a).slice().sort((a, b) => a.on - b.on || b.m - a.m);
+  // "linea de arriba": en cada golpe nos quedamos con la nota mas aguda,
+  // y saltamos las notas de abajo que suenan mientras la melodia sigue sostenida (mano izquierda)
+  const tol = div / 16, top = [];
+  mel.forEach(o => {
+    const last = top[top.length - 1];
+    if (last && o.on - last.on <= tol) { if (o.m > last.m) { last.m = o.m; last.off = o.off; } return; }
+    if (last && last.off > o.on + tol && o.m < last.m) return;
+    top.push({ on: o.on, off: o.off, m: o.m });
+  });
+  // si la melodia descansa, lo que suena es la mano izquierda (mucho mas grave): eso cuenta como silencio
+  const med = top.map(n => n.m).sort((a, b) => a - b)[top.length >> 1];
+  for (let k = top.length - 1; k >= 0; k--) if (top[k].m < med - 10) top.splice(k, 1);
+  if (!top.length) throw new Error('No encontré la melodía en ese MIDI.');
+  const barLen = div * beats * 4 / beatType, bar0 = Math.floor(top[0].on / barLen);
+  const barAt = t => Math.floor(t / barLen) - bar0;
+  const notes = [];
+  top.forEach((g, i) => {
+    const nx = top[i + 1] ? top[i + 1].on : g.off;
+    const ioi = nx - g.on, len = Math.min(g.off - g.on, ioi);
+    if (ioi - len >= div / 2 || ioi > 4 * div) {                // la nota se apaga antes: nota + silencio
+      const dq = quant(Math.min(len, 4 * div) / div), nl = DUR[dq].beats * div;   // largo ya redondeado a una figura
+      notes.push({ p: nameOf(g.m), d: dq, f: 0, bar: barAt(g.on) });
+      let restLen = ioi - nl, t = g.on + nl;
+      while (restLen >= div / 2) { const r = Math.min(restLen, 4 * div); notes.push({ rest: true, p: 'B4', d: quant(r / div), f: 0, bar: barAt(t) }); restLen -= r; t += r; }
+    } else notes.push({ p: nameOf(g.m), d: quant(ioi / div), f: 0, bar: barAt(g.on) });
   });
   return { name, beats, beatType, fifths, notes };
 }
@@ -1152,7 +1194,7 @@ function autoTips(S) {
     if (i === 0) return;
     if (n.rest && !seen.rest) { seen.rest = 1; t[i] = 'Esto es un silencio: no tocas nada, solo esperas. La barrita te dice cuánto.'; return; }
     if (!n.rest && n.p.indexOf('#') > 0 && !seen.sharp) { seen.sharp = 1; t[i] = 'Esta nota tiene ♯ (sostenido): toca la tecla negra justo a la derecha.'; return; }
-    if (!n.rest && TXT[n.d] && !seen[n.d]) { seen[n.d] = 1; t[i] = TXT[n.d]; }
+    if (!n.rest && (n.d === 'e' || n.d === 'qd') && !seen[n.d]) { seen[n.d] = 1; t[i] = TXT[n.d]; }
   });
   return t;
 }
@@ -1183,8 +1225,7 @@ function openSong(i) {
   PLAY = { id: 'custom', title: S.name, beats: S.beats, beatType: S.beatType, tips: autoTips(S),
     song: autoFinger(S.notes.map(n => Object.assign({}, n, { m: toMidi(n.p) }))) };
   lessonHeader(); show('vLesson'); goStep(4);
-  say('Esta es tu canción. Te sigo nota por nota y te aviso cuando algo cambie.');
-  setTimeout(() => { if (PLAY.tips[0]) say(PLAY.tips[0]); }, 2600);
+  if (PLAY.tips[0]) say('Esta es tu canción. ' + PLAY.tips[0]); else say('Esta es tu canción. Te aviso solo si algo se complica.');
 }
 
 // ================= arranque =================
