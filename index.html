@@ -258,7 +258,7 @@ body.playing #kbHint{display:none}
 .fs-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .fs-head b{font-family:var(--display);font-size:19px}
 .fs-head .mono{font-size:12px;color:#BDBDBD}
-.fs-head .script{margin-left:auto;font-size:24px;color:var(--c6)}
+.fs-head .script{margin-left:auto;font-size:24px;color:var(--c2)}
 .fs-staff{overflow-x:auto}
 .fs-staff svg{display:block;max-width:100%;height:auto}
 .fs-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:#D6D6D6}
@@ -299,7 +299,8 @@ body.playing #kbHint{display:none}
 /* festejo */
 .prize{position:relative;overflow:hidden;background:var(--c4);color:#fff;min-height:calc(100vh - 62px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:40px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));text-align:center}
 .prize .mono{font-size:14px;letter-spacing:.1em}
-.pz-title{display:flex;flex-direction:column;align-items:center;line-height:.95;color:var(--c6)}
+.pz-title{display:flex;flex-direction:column;align-items:center;line-height:.95;color:#fff}
+.pz-title .script{color:var(--c2)}
 .pz-title .big{font-family:var(--display);font-weight:800;font-size:clamp(56px,9vw,96px);letter-spacing:-.02em}
 .pz-title .script{font-size:clamp(56px,9vw,92px);margin-top:-6px}
 .pz-stars{display:flex;gap:10px;color:var(--c2)}.pz-stars svg{width:40px;height:40px}.pz-stars svg.off{color:rgb(255 255 255/.25)}
@@ -309,9 +310,8 @@ body.playing #kbHint{display:none}
 .pz-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .pz-actions button{border:0;border-radius:999px;padding:15px 26px;font:700 16px var(--body)}
 .pz-actions .pz-y{background:var(--c2);color:#111}.pz-actions .pz-w{background:#fff;color:var(--c4)}
-.flower{position:absolute;pointer-events:none}
 .pzbars{position:absolute;right:60px;bottom:70px;display:flex;flex-direction:column;align-items:flex-end;gap:12px}.pzbars i{height:14px;border-radius:7px;background:var(--c2)}
-@media (max-width:700px){.flower,.pzbars{display:none}}
+@media (max-width:700px){.pzbars{display:none}}
 /* tus canciones */
 .mysongs{background:var(--surface);box-shadow:var(--shadow);border-radius:var(--r);padding:18px 20px;margin-bottom:18px;display:grid;gap:12px}
 .ms-head{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -397,9 +397,6 @@ body.playing #kbHint{display:none}
 
 <!-- FESTEJO -->
 <main class="prize" id="vPrize" hidden>
-  <svg class="flower" style="left:70px;top:60px" width="110" height="110" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#CECE0D"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
-  <svg class="flower" style="right:100px;top:110px;transform:rotate(20deg)" width="64" height="64" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#F98ACC"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
-  <svg class="flower" style="left:130px;bottom:80px;transform:rotate(-15deg)" width="76" height="76" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="#F98ACC"><circle cx="-14" cy="-14" r="11"/><circle cx="14" cy="-14" r="11"/><circle cx="-14" cy="14" r="11"/><circle cx="14" cy="14" r="11"/><circle r="10"/></g></svg>
   <div class="pzbars" aria-hidden="true"><i style="width:120px"></i><i style="width:160px"></i><i style="width:90px"></i></div>
   <div class="mono" id="pzEyebrow">NIVEL 1 · TECLA DO</div>
   <div class="pz-title"><span class="big" id="pzBig">¡NIVEL 1</span><span class="script">completado!</span></div>
@@ -553,7 +550,7 @@ function songStaff(W, H, unlocked, newBars) {
       } else o += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="none" stroke="#4A4A4A" stroke-width="1.3" stroke-dasharray="2 2"/>';
       if (dia(n.p) <= 28) o += '<line x1="' + (cx - rx - 3) + '" x2="' + (cx + rx + 3) + '" y1="' + (bot + gap) + '" y2="' + (bot + gap) + '" stroke="' + line + '"/>';
     });
-    if (isNew) { const fx = x0 + bw - gap * 1.2, fy = top - gap * 1.4, r = gap * .45; o += '<g fill="#F98ACC">' + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, d]) => '<circle cx="' + (fx + a * r * 1.2) + '" cy="' + (fy + d * r * 1.2) + '" r="' + r + '"/>').join('') + '<circle cx="' + fx + '" cy="' + fy + '" r="' + (r * .9) + '"/></g>'; }
+    if (isNew) o += '<text x="' + (x0 + bw / 2) + '" y="' + (bot + gap * 3.9) + '" text-anchor="middle" fill="' + c + '" font-family="DM Mono, monospace" font-size="' + Math.max(10, gap * 1.1) + '">nuevo</text>';
   }
   return o + '<line x1="' + (W - 1) + '" x2="' + (W - 1) + '" y1="' + top + '" y2="' + bot + '" stroke="' + line + '" stroke-width="2"/></svg>';
 }
@@ -745,16 +742,42 @@ function ensureCtx() {
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
-function tone(m, len, at) {
+// sonido de piano: golpe rapido, se apaga solo (no se queda sonando parejo como organo),
+// los armonicos agudos se apagan antes, cuerdas un poquito desafinadas entre si y el ruidito del martillo
+let master = null;
+function out() {
+  if (!master) { master = ctx.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 4; master.connect(ctx.destination); }
+  return master;
+}
+function tone(m, len, at, vel) {
   ensureCtx();
-  const f = 440 * Math.pow(2, (m - 69) / 12), t = at || ctx.currentTime, L = len || 1.4, g = ctx.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.28, t + .01);
-  g.gain.setTargetAtTime(.12, t + .02, .25); g.gain.setTargetAtTime(0, t + L, .08);
-  g.connect(ctx.destination);
-  [[1, 1], [2, .42], [3, .18], [4, .08]].forEach(([h, a]) => {
-    const o = ctx.createOscillator(), og = ctx.createGain();
-    o.frequency.value = f * h; og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(t + L + .5);
+  const f = 440 * Math.pow(2, (m - 69) / 12), t = at || ctx.currentTime, L = Math.max(.15, len || 1.6), v = vel || .9;
+  const decay = Math.min(6, 1.1 + 3.2 * Math.exp(-(m - 40) / 22));      // las graves duran mas
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .5;
+  lp.frequency.setValueAtTime(Math.min(16000, f * 14), t); lp.frequency.setTargetAtTime(Math.max(500, f * 3), t + .02, .35);
+  const bus = ctx.createGain(); bus.gain.value = 1.6 * v; lp.connect(bus); bus.connect(out());
+  const AMP = [1, .5, .32, .2, .13, .08, .05, .035, .02];
+  AMP.forEach((a, k) => {
+    const h = k + 1, fh = f * h * Math.sqrt(1 + .00035 * h * h);     // inarmonicidad de la cuerda
+    if (fh > 16000) return;
+    const g = ctx.createGain(), peak = a * .16, tau = decay / (1 + .7 * k);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .003);
+    g.gain.setTargetAtTime(peak * .45, t + .004, .06);                  // caida rapida despues del golpe
+    g.gain.setTargetAtTime(0, t + .09, tau);                             // y luego se va apagando
+    g.gain.setTargetAtTime(0, t + L, .07);                               // al soltar la tecla, el apagador
+    g.connect(lp);
+    (h <= 3 ? [-.0007, .0007] : [0]).forEach(dt => {
+      const o = ctx.createOscillator(); o.frequency.value = fh * (1 + dt);
+      if (h <= 3) { const half = ctx.createGain(); half.gain.value = .5; o.connect(half); half.connect(g); } else o.connect(g);
+      o.start(t); o.stop(t + L + .6);
+    });
   });
+  // martillo
+  const n = Math.floor(ctx.sampleRate * .03), nb = ctx.createBuffer(1, n, ctx.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+  ns.buffer = nb; bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 5); bp.Q.value = 1.2; ng.gain.value = .12 * v;
+  ns.connect(bp); bp.connect(ng); ng.connect(out()); ns.start(t);
 }
 function click(acc, at) {
   ensureCtx();
