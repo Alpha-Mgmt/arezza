@@ -658,9 +658,10 @@ function show(v) {
   if (v !== 'vLesson') { stopAll(); document.body.classList.remove('playing'); }
 }
 // pentagrama de la cancion final: compases desbloqueados en el color de su nivel
+let LOCK_STYLE = 'lock'; // como se ven los compases que faltan: lock | num | ghost | blur | empty
 function songStaff(W, H, unlocked, newBars) {
   const gap = H / 12, top = H * .2, bot = top + 4 * gap, bw = W / 8, line = '#5A5A5A';
-  let o = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Tu canción final: ' + unlocked + ' de 8 compases">';
+  let o = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Tu canción final: ' + unlocked + ' de 8 compases"><defs><filter id="fsBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + (gap * .55) + '"/></filter></defs>';
   for (let k = 0; k < 5; k++) o += '<line x1="0" x2="' + W + '" y1="' + (top + k * gap) + '" y2="' + (top + k * gap) + '" stroke="' + line + '"/>';
   const rx = Math.max(3.5, gap * .58), ry = rx * .72;
   for (let b = 0; b < 8; b++) {
@@ -675,9 +676,26 @@ function songStaff(W, H, unlocked, newBars) {
         const hollow = D.hollow;
         o += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="' + (hollow ? 'none' : c) + '" stroke="' + c + '" stroke-width="' + (hollow ? 2 : 0) + '"/>';
         if (D.stem) o += '<line x1="' + (cx + rx - .8) + '" x2="' + (cx + rx - .8) + '" y1="' + cy + '" y2="' + (cy - gap * 3.2) + '" stroke="' + c + '" stroke-width="1.6"/>';
-      } else o += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="none" stroke="#4A4A4A" stroke-width="1.3" stroke-dasharray="2 2"/>';
+      } else if (LOCK_STYLE === 'ghost' || LOCK_STYLE === 'blur') {
+        // notas escondidas: silueta gris (ghost) o borrosa (blur)
+        const gc = LOCK_STYLE === 'blur' ? '#9A9A9A' : '#3A3A3A', f = LOCK_STYLE === 'blur' ? ' filter="url(#fsBlur)"' : '';
+        o += '<g' + f + '><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(-20 ' + cx + ' ' + cy + ')" fill="' + (D.hollow ? 'none' : gc) + '" stroke="' + gc + '" stroke-width="' + (D.hollow ? 2 : 0) + '"/>';
+        if (D.stem) o += '<line x1="' + (cx + rx - .8) + '" x2="' + (cx + rx - .8) + '" y1="' + cy + '" y2="' + (cy - gap * 3.2) + '" stroke="' + gc + '" stroke-width="1.6"/>';
+        o += '</g>';
+      }
+      if (!open && LOCK_STYLE !== 'ghost' && LOCK_STYLE !== 'blur') return;
       if (dia(n.p) <= 28) o += '<line x1="' + (cx - rx - 3) + '" x2="' + (cx + rx + 3) + '" y1="' + (bot + gap) + '" y2="' + (bot + gap) + '" stroke="' + line + '"/>';
     });
+    if (!open && LOCK_STYLE === 'lock') {
+      // compas cerrado: solo un candadito al centro
+      const lx = x0 + bw / 2, ly = top + gap * 2, k = gap * .9;
+      o += '<g stroke="#6A6A6A" stroke-width="1.6" fill="none"><rect x="' + (lx - k) + '" y="' + (ly - k * .3) + '" width="' + (2 * k) + '" height="' + (1.5 * k) + '" rx="' + (k * .3) + '" fill="#111"/><path d="M' + (lx - k * .6) + ' ' + (ly - k * .3) + 'v-' + (k * .5) + 'a' + (k * .6) + ' ' + (k * .6) + ' 0 0 1 ' + (k * 1.2) + ' 0v' + (k * .5) + '"/></g>';
+    }
+    if (!open && LOCK_STYLE === 'num') {
+      // compas cerrado: pastilla con el nivel que lo regala
+      const lx = x0 + bw / 2, ly = top + gap * 2;
+      o += '<rect x="' + (x0 + bw * .2) + '" y="' + (ly - gap * .9) + '" width="' + (bw * .6) + '" height="' + (gap * 1.8) + '" rx="' + (gap * .9) + '" fill="#1E1E1E" stroke="#333"/><text x="' + lx + '" y="' + (ly + gap * .42) + '" text-anchor="middle" fill="#8A8A8A" font-family="DM Mono, monospace" font-size="' + Math.max(9, gap * .85) + '">nivel ' + Math.min(b + 1, 7) + '</text>';
+    }
     if (isNew) o += '<text x="' + (x0 + bw / 2) + '" y="' + (bot + gap * 3.9) + '" text-anchor="middle" fill="' + c + '" font-family="DM Mono, monospace" font-size="' + Math.max(10, gap * 1.1) + '">nuevo</text>';
   }
   return o + '<line x1="' + (W - 1) + '" x2="' + (W - 1) + '" y1="' + top + '" y2="' + bot + '" stroke="' + line + '" stroke-width="2"/></svg>';
