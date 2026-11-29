@@ -545,7 +545,7 @@ body.playing #kbHint{display:none}
     <div id="calPiano"></div>
     <div class="calheard" id="calHeard" aria-live="polite"></div>
     <div class="caldots" id="calDots"></div>
-    <div class="calbtns"><button class="btn" id="calCancel">Cancelar</button><button class="btn" id="calSkip" hidden>Saltar esta nota</button><button class="btn primary" id="calGo">Empezar</button></div>
+    <div class="calbtns"><button class="btn" id="calCancel">Cancelar</button><button class="btn" id="calSkip" hidden>Saltar esta tecla</button><button class="btn" id="calStop" hidden>Terminar aquí</button><button class="btn primary" id="calGo">Empezar</button></div>
   </div>
 </div>
 
@@ -1129,14 +1129,14 @@ function makeTracker() {
 let micAhead = null, earlyHit = {}, midiLast = -1e9;
 let specAn = null, spec = null, micTargets = null, lastTargetHit = 0, salMax = -200;
 const SAL_LO = 28, SAL_HI = 100, HIST = 12;
-const salHist = {}; for (let m = SAL_LO; m <= SAL_HI; m++) salHist[m] = { h: [], last: 0, hp: [-130, -130, -130], pkd: [0, 0, 0], up: [null, null, null, null], uh: [], cur: -200 };
+const salHist = {}; for (let m = SAL_LO; m <= SAL_HI; m++) salHist[m] = { h: [], last: 0, hp: [-130, -130, -130], pkd: [0, 0, 0], up: [null, null, null, null], uh: [], hv: [], cur: -200 };
 const recentAuto = [];   // notas que toca la app (para no confundirlas con las tuyas)
 function salience(m, binHz) {
   const f0 = 440 * Math.pow(2, (m - 69) / 12), W = [1, .85, .65, .5, .4], st = salHist[m], hp = st.hp, up = st.up;
   let sum = 0;
-  for (let h = 1; h <= 6; h++) {
+  for (let h = 1; h <= 8; h++) {
     const f = f0 * h;
-    if (f > 7500) { if (h >= 3) up[h - 3] = null; continue; }
+    if (f > 7500) { if (h >= 3 && h <= 6) up[h - 3] = null; st.hv[h - 1] = null; continue; }
     const b = Math.round(f / binHz); let mx = -200;
     for (let k = b - 1; k <= b + 1; k++) if (spec[k] > mx) mx = spec[k];
     if (!(mx > -130)) mx = -130;          // silencio total da -Infinity
@@ -1147,7 +1147,8 @@ function salience(m, binHz) {
       const k = Math.max(3, Math.round(f * .04 / binHz));
       st.pkd[h - 1] = mx - (Math.max(-130, spec[b - k] || -130) + Math.max(-130, spec[b + k] || -130)) / 2;
     }
-    if (h >= 3) up[h - 3] = mx;           // parciales altos: se apagan rapido, y con cada golpe nuevo vuelven a brincar
+    st.hv[h - 1] = mx;                    // forma de la nota (para compararla con la de tu piano)
+    if (h >= 3 && h <= 6) up[h - 3] = mx;           // parciales altos: se apagan rapido, y con cada golpe nuevo vuelven a brincar
     if (h <= 5 && f <= 6000) sum += W[h - 1] * Math.pow(10, mx / 20);
   }
   return 20 * Math.log10(sum + 1e-12);
@@ -1180,20 +1181,31 @@ function appSound(c, now) {
 // umbrales por nota: los de la calibracion (si la hiciste) o los de fabrica; "Sensibilidad" los afloja
 const SENS_MUL = { 1: 1, 4: .8, 12: .62 };
 function detThr(m) {
-  const mul = SENS_MUL[sens] || .8, C = SET.cal;
-  let snr = 20, rise = 4.5;
-  if (C && C.length) {
-    const P = C.slice().sort((a, b) => a.m - b.m);
-    let a = P[0], b = P[P.length - 1];
-    for (let i = 0; i < P.length - 1; i++) if (m >= P[i].m && m <= P[i + 1].m) { a = P[i]; b = P[i + 1]; }
-    const k = b.m === a.m ? 0 : Math.max(0, Math.min(1, (m - a.m) / (b.m - a.m)));
-    snr = Math.max(6, Math.min(24, (a.snr + (b.snr - a.snr) * k) * .45));
-    rise = Math.max(4.5, Math.min(8, (a.rise + (b.rise - a.rise) * k) * .45));
-  } else if (m >= 76) { snr = 15; rise = 4; }          // agudas: suenan menos en el micro
-  return { snr: snr * mul, rise: rise * mul };
+  const mul = SENS_MUL[sens] || .8;
+  // con la huella de tu piano la forma de la nota decide; el volumen solo tiene que pasar el ruido (asi sirve suave o fuerte)
+  const snr = tplCount() >= 6 ? 10 : m >= 76 ? 12 : 14;
+  return { snr: snr * mul, rise: (m >= 76 ? 4 : 4.5) * mul };
+}
+// huellas: como suena cada tecla de TU piano en TU micro (armonicos relativos), de la calibracion
+const tplCount = () => SET.tpl ? Object.keys(SET.tpl).length : 0;
+function tplFor(c) {
+  const T = SET.tpl; if (!T) return null;
+  if (T[c]) return T[c];
+  for (let d = 1; d <= 4; d++) { if (T[c - d]) return T[c - d]; if (T[c + d]) return T[c + d]; }
+  return null;
+}
+function tplScore(c) {
+  const T = tplFor(c), v = salHist[c] && salHist[c].hv; if (!T || !v) return null;
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < 8; i++) {
+    if (v[i] == null || T[i] == null) continue;
+    const a = Math.pow(10, v[i] / 20), t = Math.pow(10, T[i] / 20);
+    ab += a * t; aa += a * a; bb += t * t;
+  }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : null;      // 1 = misma forma, sin importar si tocaste suave o fuerte
 }
 let rsHist = [], lastNoise = -130;
-function struck(c, noise, now) {
+function struck(c, noise, now, strict) {
   const st = salHist[c]; if (!st || st.h.length < 4) return false;
   const T = detThr(c), H = st.h, cur = st.cur;
   const lo = Math.max(noise, Math.min(...H.slice(-8, -1)));   // subida rapida (~120 ms): un ataque, no el vaiven lento de una nota que sigue sonando
@@ -1202,18 +1214,34 @@ function struck(c, noise, now) {
   let upRise = 0, upN = 0;
   if (st.uh.length > 3) st.up.forEach((v, i) => { if (v === null) return; upN++; const prev = Math.max(noise, Math.min(...st.uh.slice(-8, -1).map(a => a[i] === null ? 999 : a[i]))); if (v - prev >= 6 && v > noise + 8) upRise++; });
   const restrike = upN > 0 && upRise >= Math.min(3, upN);
-  const onset = restrike || now - lastOnset < 200;
+  const onset = !strict && (restrike || now - lastOnset < 200);
   const need = onset ? Math.max(1.5, T.rise * .3) : T.rise;
   if (window.__why && window.__why.includes(c)) console.log('why', c, (now - st.last) | 0, (cur - noise).toFixed(1), (cur - lo).toFixed(1), need.toFixed(1), (cur - salMax).toFixed(1), st.hp.map((v, i) => (v - noise).toFixed(0) + ':' + st.pkd[i].toFixed(0)).join(' '));
   if (now - st.last < 220 || cur - noise < T.snr || cur - lo < need || cur < salMax - 30) return false;
   // sin golpe claro, una nota que ya sonaba tiene que volver a sonar tan fuerte como antes (si no, es el vaiven de la misma nota)
   if (!onset && cur < (st.pkB || -200) - 1.5) return false;
-  const nb = Math.max(c > SAL_LO ? salHist[c - 1].cur : -200, c < SAL_HI ? salHist[c + 1].cur : -200);
-  if (cur - nb < 3) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
-  const f0 = 440 * Math.pow(2, (c - 69) / 12);
-  // graves: de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota). Agudas: con la fundamental basta
-  const okH = i => st.hp[i] > Math.max(noise + T.snr - 4, cur - 20) && st.pkd[i] >= 4;
-  if (f0 < 600 ? [0, 1, 2].filter(okH).length < 2 : !(st.hp[0] > Math.max(noise + T.snr - 6, cur - 12) && st.pkd[0] >= 4)) return false;
+  // la de al lado (medio tono) solo estorba si TAMBIEN esta subiendo ahorita (entonces es la que tocaste);
+  // si nada mas sigue sonando de antes (legato, pedal), no importa que suene mas fuerte
+  const myRise = cur - lo;
+  let nb = -200;
+  for (const n of [c - 1, c + 1]) {
+    const N = salHist[n]; if (!N || n < SAL_LO || n > SAL_HI) continue;
+    if (now - N.last < 400 || N.h.length < 2) { nb = Math.max(nb, N.cur); continue; }   // la acaban de tocar
+    const nRise = N.cur - Math.max(noise, Math.min(...N.h.slice(-8, -1)));
+    if (nRise >= myRise - 3 || nRise >= 4) nb = Math.max(nb, N.cur);
+  }
+  const sc = tplScore(c);
+  if (sc !== null) {
+    // calibrado: tiene que sonar como esa tecla de tu piano, y mas que las de al lado
+    if (window.__why2) console.log('sc', c, sc.toFixed(3), (cur - nb).toFixed(1), (cur - noise).toFixed(1));
+    if (sc < ({ 1: .85, 4: .8, 12: .75 }[sens] || .8) || cur - nb < 2) return false;
+  } else {
+    if (cur - nb < 3) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
+    const f0 = 440 * Math.pow(2, (c - 69) / 12);
+    // graves: de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota). Agudas: con la fundamental basta
+    const okH = i => st.hp[i] > Math.max(noise + T.snr - 4, cur - 20) && st.pkd[i] >= 4;
+    if (f0 < 600 ? [0, 1, 2].filter(okH).length < 2 : !(st.hp[0] > Math.max(noise + T.snr - 6, cur - 12) && st.pkd[0] >= 4)) return false;
+  }
   if (!anyOct && c - 12 >= SAL_LO) { const L = salHist[c - 12].h; if (L[L.length - 1] > cur + 3) return false; }   // fue la octava de abajo
   if (appSound(c, now)) return false;
   if (window.__dbg) console.log('strike', c, cur.toFixed(1), lo.toFixed(1), noise.toFixed(1), salMax.toFixed(1), nb.toFixed(1));
@@ -1228,13 +1256,13 @@ function heard(txt, ok) {
   h.hidden = false; h.textContent = '🎤 ' + txt; h.classList.toggle('ok', ok);
   clearTimeout(heardT); heardT = setTimeout(() => { h.hidden = true; }, 1500);
 }
-function targetHits(ts, noise) {
+function targetHits(ts, noise, strict) {
   const now = performance.now(), out = [];
   ts.forEach(m => {
     // octava de arriba solo si la nota misma no esta sonando (si no, es su propio armonico que sube y baja)
     const own = salHist[m] && salHist[m].hp[0] > noise + detThr(m).snr - 6;
-    const cs = anyOct ? (own ? [m - 12, m] : [m - 12, m, m + 12]) : [m];
-    if (cs.some(c => c >= SAL_LO && c <= SAL_HI && struck(c, noise, now))) out.push(m);
+    const cs = strict || !anyOct ? [m] : own ? [m - 12, m] : [m - 12, m, m + 12];
+    if (cs.some(c => c >= SAL_LO && c <= SAL_HI && struck(c, noise, now, strict))) out.push(m);
   });
   return out;
 }
@@ -1261,7 +1289,7 @@ function micLoop() {
     ts.forEach(m => { if (!hits.includes(m) && earlyHit[m] && nowT - earlyHit[m] < 700) hits.push(m); });
     hits.forEach(m => { delete earlyHit[m]; });
     const ahead = micAhead ? micAhead().filter(m => !ts.includes(m)) : [];
-    if (ahead.length) targetHits(ahead, noise).forEach(m => { earlyHit[m] = nowT; });
+    if (ahead.length) targetHits(ahead, noise, true).forEach(m => { earlyHit[m] = nowT; });   // las de adelante: solo golpe claro y nota exacta
     if (hits.length) { lastTargetHit = performance.now(); heard(hits.map(m => esN(m) + oct(m)).join(' + '), true); hits.forEach(m => onNote(m, 'mic')); }
     else if (o.note !== undefined && !ts.some(m => same(o.note, m)) && performance.now() - lastTargetHit > 500 && o.note >= SAL_LO && o.note <= SAL_HI && struck(o.note, noise, performance.now()))
       { heard(esN(o.note) + oct(o.note), false); onNote(o.note, 'mic'); }
@@ -2127,21 +2155,21 @@ $('fFile').onchange = async e => {
 
 
 // ================= calibrar con tu piano =================
-// silencio, luego Do3, Do4 (central), Do5 y Do6. Para cada uno esperamos a oir ESA nota (con golpe de tecla),
-// te decimos que oimos, y medimos que tan fuerte y de golpe le llega al micro. No avanza solo.
-const CAL_NOTES = [48, 60, 72, 84];
-const CAL_WHERE = { 48: 'Una octava abajo del Do central (a la izquierda).', 60: 'El Do central: el que queda frente a ti, a media altura del piano.', 72: 'Una octava arriba del Do central (8 teclas blancas a la derecha).', 84: 'Dos octavas arriba del Do central (hacia la derecha, en lo agudo).' };
-let calRun = 0, calSkip = false;
+// Tecla por tecla, de Do3 a Do6 (blancas y negras): guardamos la "huella" de cada una (sus armonicos, como
+// los oye TU micro en TU piano). Luego reconocemos por la forma, no por el volumen. Avanza sola cuando te oye.
+const CAL_NOTES = []; for (let m = 48; m <= 84; m++) CAL_NOTES.push(m);
+let calRun = 0, calSkip = false, calStop = false;
 const calWait = ms => new Promise(r => setTimeout(r, ms));
-function calState() { $('calState').textContent = SET.cal && SET.cal.length ? 'Calibrado con tu piano ✓' : 'Sin calibrar: usa los valores de fábrica'; }
+function calState() { const n = tplCount(); $('calState').textContent = n ? 'Calibrado: ' + n + ' teclas de tu piano ✓' : 'Sin calibrar: usa los valores de fábrica'; }
 function calClose() { calRun++; $('calib').hidden = true; }
 document.addEventListener('click', e => { if (e.target.closest('[data-calib]')) calOpen(); });
 // pianito de Do2 a Do7: la tecla que toca en verde, y el Do central marcado
-function calPiano(target) {
+function calPiano(target, done) {
+  done = done || {};
   const whites = []; for (let m = 36; m <= 96; m++) if (!isBlk(m)) whites.push(m);
   const W = 100 / whites.length; let o = '<svg viewBox="0 0 100 18" class="calpiano" aria-hidden="true">';
-  whites.forEach((m, i) => { o += '<rect x="' + (i * W + .1) + '" y="0" width="' + (W - .2) + '" height="16" rx=".4" fill="' + (m === target ? 'var(--c3)' : '#fff') + '" stroke="#bbb" stroke-width=".1"/>'; });
-  whites.forEach((m, i) => { if (m < 96 && isBlk(m + 1)) o += '<rect x="' + ((i + 1) * W - W * .3) + '" y="0" width="' + (W * .6) + '" height="10" fill="' + (m + 1 === target ? 'var(--c3)' : '#222') + '"/>'; });
+  whites.forEach((m, i) => { o += '<rect x="' + (i * W + .1) + '" y="0" width="' + (W - .2) + '" height="16" rx=".4" fill="' + (m === target ? 'var(--c3)' : done[m] ? '#BFE6CF' : '#fff') + '" stroke="#bbb" stroke-width=".1"/>'; });
+  whites.forEach((m, i) => { if (m < 96 && isBlk(m + 1)) o += '<rect x="' + ((i + 1) * W - W * .3) + '" y="0" width="' + (W * .6) + '" height="10" fill="' + (m + 1 === target ? 'var(--c3)' : done[m + 1] ? '#3E8E63' : '#222') + '"/>'; });
   whites.forEach((m, i) => { if (m === 60) o += '<circle cx="' + (i * W + W / 2) + '" cy="13.5" r=".9" fill="var(--c1)"/>'; });
   return o + '</svg><div class="callegend"><span><i style="background:var(--c3)"></i>Toca esta</span><span><i style="background:var(--c1);border-radius:50%"></i>Do central</span></div>';
 }
@@ -2160,69 +2188,72 @@ function bestNote(noise) {
   return best;
 }
 function calOpen() {
-  $('calT').textContent = 'Vamos a escuchar tu piano';
-  $('calP').textContent = 'Primero 2 segundos de silencio. Luego te enseño en un pianito cuál Do tocar (son 4, del grave al agudo). Toca cada uno 3 veces, normal, como cuando practicas.';
-  $('calPiano').innerHTML = ''; $('calHeard').textContent = ''; $('calDots').innerHTML = '';
-  $('calGo').hidden = false; $('calGo').textContent = 'Empezar'; $('calCancel').textContent = 'Cancelar'; $('calSkip').hidden = true;
+  $('calT').textContent = 'Calibrar con tu piano';
+  $('calP').textContent = 'Vas a tocar las teclas de Do3 a Do6, una por una (blancas y negras), de izquierda a derecha. Te marco cada una en verde y avanzo solo cuando la oigo. Tócalas normal. Son 37 teclas, como 2 minutos; puedes terminar antes.';
+  $('calPiano').innerHTML = calPiano(48); $('calHeard').textContent = ''; $('calDots').innerHTML = '';
+  $('calGo').hidden = false; $('calGo').textContent = 'Empezar'; $('calCancel').textContent = 'Cancelar'; $('calSkip').hidden = true; $('calStop').hidden = true;
   $('calib').hidden = false;
 }
 $('calCancel').onclick = calClose;
 $('calSkip').onclick = () => { calSkip = true; };
+$('calStop').onclick = () => { calStop = true; };
 $('calGo').onclick = async () => {
-  const run = ++calRun; $('calGo').hidden = true;
+  const run = ++calRun; $('calGo').hidden = true; calStop = false;
   ensureCtx();
   if (!stream) { await $('micBtn').onclick(); if (typeof fallMicTxt === 'function') fallMicTxt(); }
   if (!stream) { $('calP').textContent = 'No pude abrir el micrófono. Revisa el permiso del navegador y vuelve a intentar.'; return; }
   const saveTargets = micTargets; micTargets = null;
   $('calT').textContent = 'Silencio…'; $('calP').textContent = 'No toques nada 2 segundos.';
   await calWait(2200); if (run !== calRun) { micTargets = saveTargets; return; }
-  const res = [];
-  for (const m of CAL_NOTES) {
-    calSkip = false; $('calSkip').hidden = false;
-    $('calT').textContent = 'Toca ' + esN(m) + oct(m) + ' 3 veces';
-    $('calP').textContent = CAL_WHERE[m];
-    $('calPiano').innerHTML = calPiano(m);
-    $('calDots').innerHTML = '<i></i><i></i><i></i>'; $('calHeard').textContent = 'Esperando que toques…'; $('calHeard').className = 'calheard';
-    const hits = []; let last = 0, pend = null, shown = 0;
-    await new Promise(done => {
+  const tpl = {}, done = {};
+  $('calSkip').hidden = false; $('calStop').hidden = false;
+  for (let i = 0; i < CAL_NOTES.length && !calStop; i++) {
+    const m = CAL_NOTES[i]; calSkip = false;
+    $('calT').textContent = 'Toca ' + esN(m) + oct(m) + (isBlk(m) ? ' (tecla negra)' : '');
+    $('calP').textContent = (i + 1) + ' de ' + CAL_NOTES.length + (m === 60 ? ' · Este es el Do central' : '');
+    $('calPiano').innerHTML = calPiano(m, done);
+    $('calHeard').textContent = 'Esperando que la toques…'; $('calHeard').className = 'calheard';
+    let shown = 0, pend = null;
+    const got = await new Promise(res => {
       (function loop() {
-        if (run !== calRun || calSkip) return done();
+        if (run !== calRun || calSkip || calStop) return res(null);
         const now = performance.now(), noise = lastNoise, st = salHist[m], H = st.h, cur = st.cur;
-        const b = bestNote(noise);
-        if (b !== null && now - shown > 250) {
-          shown = now; const ok = b % 12 === m % 12 && Math.abs(b - m) <= 12;
-          $('calHeard').textContent = ok ? 'Oí ' + esN(b) + oct(b) + ' ✓' : 'Oí ' + esN(b) + oct(b) + ' — esa no es, busca el ' + esN(m) + oct(m) + ' verde';
-          $('calHeard').className = 'calheard ' + (ok ? 'ok' : 'bad');
-        }
-        if (pend) {                                 // seguimos el ataque 250 ms para medir hasta donde llega
-          pend.peak = Math.max(pend.peak, cur);
-          if (now - pend.t > 250) { hits.push({ snr: pend.peak - noise, rise: pend.peak - pend.lo }); pend = null; $('calDots').children[hits.length - 1].classList.add('on'); }
-        } else if (H.length > 8 && now - last > 400) {
-          // tiene que ser un golpe de tecla, que suba de verdad, y que la nota mas clara sea esta (o su octava)
+        const nbr = Math.max(salHist[m - 1].cur, salHist[m + 1].cur);
+        if (pend) {                                   // durante 250 ms guardamos lo mas fuerte de cada armonico
+          st.hv.forEach((v, k) => { if (v != null && (pend.hv[k] == null || v > pend.hv[k])) pend.hv[k] = v; });
+          if (now - pend.t > 250) return res(pend.hv);
+        } else if (H.length > 8) {
           const lo = Math.max(noise, Math.min(...H.slice(-9, -1)));
-          if (cur - lo >= 5 && cur - noise >= 22 && b !== null && b % 12 === m % 12 && Math.abs(b - m) <= 12) { last = now; pend = { t: now, lo, peak: cur }; }
+          if (cur - lo >= 5 && cur - noise >= 15) {
+            if (cur >= nbr - 1) { pend = { t: now, hv: st.hv.slice() }; }
+            else if (now - shown > 300) {
+              shown = now; const w = salHist[m - 1].cur > salHist[m + 1].cur ? m - 1 : m + 1;
+              $('calHeard').textContent = 'Oí ' + esN(w) + oct(w) + ' — busca el ' + esN(m) + oct(m) + ' verde'; $('calHeard').className = 'calheard bad';
+            }
+          }
         }
-        if (hits.length >= 3) return done();
         requestAnimationFrame(loop);
       })();
     });
     if (run !== calRun) { micTargets = saveTargets; return; }
-    if (hits.length) {
-      const med = k => hits.map(h => h[k]).sort((a, b) => a - b)[hits.length >> 1];
-      res.push({ m, snr: +med('snr').toFixed(1), rise: +med('rise').toFixed(1) });
-      $('calHeard').textContent = '¡Listo ' + esN(m) + oct(m) + '!'; await calWait(700);
+    if (got) {
+      const mx = Math.max(...got.filter(v => v != null));
+      tpl[m] = got.map(v => v == null ? null : Math.round((v - mx) * 10) / 10);   // relativo al armonico mas fuerte
+      done[m] = 1; $('calHeard').textContent = '✓ ' + esN(m) + oct(m); $('calHeard').className = 'calheard ok';
+      await calWait(450);
     }
   }
-  micTargets = saveTargets; $('calSkip').hidden = true; $('calPiano').innerHTML = ''; $('calHeard').textContent = '';
-  if (res.length >= 2) {
-    SET.cal = res; saveSet(); calState();
+  micTargets = saveTargets; $('calSkip').hidden = true; $('calStop').hidden = true;
+  const n = Object.keys(tpl).length;
+  if (n >= 3) {
+    SET.tpl = Object.assign({}, SET.tpl || {}, tpl); delete SET.cal; saveSet(); calState();
     $('calT').textContent = '¡Listo! ✓';
-    $('calP').textContent = 'Ajusté ' + res.length + ' de ' + CAL_NOTES.length + ' registros a tu piano y tu micrófono. Si cambias de lugar o de micrófono, vuelve a calibrar.';
+    $('calP').textContent = 'Guardé la huella de ' + n + ' teclas de tu piano. Ahora las reconozco por cómo suenan, suave o fuerte. Si cambias de lugar o de micrófono, vuelve a calibrar.';
   } else {
-    $('calT').textContent = 'No te oí bien';
-    $('calP').textContent = 'Necesito oír por lo menos 2 de las notas. Acerca el iPad o la compu al piano y vuelve a intentar.';
+    $('calT').textContent = 'Muy pocas teclas';
+    $('calP').textContent = 'Necesito oír al menos 3. Acerca el iPad o la compu al piano y vuelve a intentar.';
   }
-  $('calDots').innerHTML = ''; $('calCancel').textContent = 'Cerrar';
+  $('calPiano').innerHTML = n ? calPiano(-1, done) : ''; $('calHeard').textContent = ''; $('calCancel').textContent = 'Cerrar';
   $('calGo').hidden = false; $('calGo').textContent = 'Otra vez';
 };
 calState();
