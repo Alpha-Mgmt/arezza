@@ -710,6 +710,7 @@ function show(v) {
   window.scrollTo(0, 0);
   if (v !== 'vLesson') { stopAll(); document.body.classList.remove('playing'); if (aidsPrev !== null) { aids.names = aidsPrev; aidsPrev = null; } }
   if (v !== 'vFall' && typeof F !== 'undefined') fallStop();
+  if (v !== 'vLesson' && v !== 'vFall') micTargets = null;
 }
 // pentagrama de la cancion final: compases desbloqueados en el color de su nivel
 let LOCK_STYLE = 'lock'; // como se ven los compases que faltan: lock | num | ghost | blur | empty
@@ -957,6 +958,8 @@ function ensureCtx() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     analyser = ctx.createAnalyser(); analyser.fftSize = 4096;
     buf = new Float32Array(analyser.fftSize);
+    specAn = ctx.createAnalyser(); specAn.fftSize = 8192; specAn.smoothingTimeConstant = 0;
+    spec = new Float32Array(specAn.frequencyBinCount);
   }
   if (ctx.state === 'suspended') ctx.resume();
   loadPiano();
@@ -1081,6 +1084,73 @@ function makeTracker() {
 }
 
 
+// ================= detector por objetivo =================
+// Cuando sabemos que nota(s) esperamos, buscamos en el espectro su fundamental y armonicos,
+// y solo cuenta si su energia SUBE de golpe (un ataque nuevo). Asi una nota que sigue sonando
+// no vuelve a contar, se oyen acordes y las dos manos, y no hace falta tocar fuertisimo.
+let specAn = null, spec = null, micTargets = null, lastTargetHit = 0, salMax = -200;
+const SAL_LO = 28, SAL_HI = 100, HIST = 12;
+const salHist = {}; for (let m = SAL_LO; m <= SAL_HI; m++) salHist[m] = { h: [], last: 0, hp: [-130, -130, -130], cur: -200 };
+const recentAuto = [];   // notas que toca la app (para no confundirlas con las tuyas)
+const DET_K = { 1: { snr: 20, rise: 6 }, 4: { snr: 15, rise: 5 }, 12: { snr: 11, rise: 4 } };
+function salience(m, binHz) {
+  const f0 = 440 * Math.pow(2, (m - 69) / 12), W = [1, .85, .65, .5, .4], hp = salHist[m].hp;
+  let sum = 0;
+  for (let h = 1; h <= 5; h++) {
+    const f = f0 * h; if (f > 6000) break;
+    const b = Math.round(f / binHz); let mx = -200;
+    for (let k = b - 1; k <= b + 1; k++) if (spec[k] > mx) mx = spec[k];
+    if (!(mx > -130)) mx = -130;          // silencio total da -Infinity
+    if (h <= 3) hp[h - 1] = mx;
+    sum += W[h - 1] * Math.pow(10, mx / 20);
+  }
+  return 20 * Math.log10(sum + 1e-12);
+}
+function updateSalience() {
+  specAn.getFloatFrequencyData(spec);
+  const binHz = ctx.sampleRate / specAn.fftSize, smp = [];
+  for (let f = 80; f < 4000; f *= 1.06) smp.push(Math.max(-130, spec[Math.round(f / binHz)] || -130));
+  smp.sort((a, b) => a - b);
+  const noise = smp[smp.length >> 1], now = performance.now();
+  salMax = -200;
+  for (let m = SAL_LO; m <= SAL_HI; m++) {
+    const st = salHist[m], v = salience(m, binHz); st.cur = v; if (v > salMax) salMax = v;
+    if (now - st.last < 250) continue;          // justo despues de un ataque no juntamos historia (el ataque sigue entrando a la ventana)
+    st.h.push(v); if (st.h.length > HIST) st.h.shift();
+  }
+  return noise;
+}
+// la app toco hace poco una nota cuyo sonido se parece a esta (misma nota u octavas/quintas arriba)?
+function appSound(c, now) {
+  for (let i = recentAuto.length - 1; i >= 0; i--) {
+    const a = recentAuto[i]; if (now - a.t > 350) { recentAuto.splice(0, i + 1); break; }
+    if ([0, 12, 19, 24, 28, 31].includes(c - a.m)) return true;
+  }
+  return false;
+}
+function struck(c, noise, now) {
+  const st = salHist[c]; if (!st || st.h.length < 4) return false;
+  const K = DET_K[sens] || DET_K[4], H = st.h, cur = st.cur;
+  const lo = Math.max(noise, Math.min(...H.slice(-8, -1)));   // subida rapida (~120 ms): un ataque, no el vaivén lento de una nota que sigue sonando
+  if (now - st.last < 250 || cur - noise < K.snr || cur - lo < K.rise || cur < salMax - 14) return false;
+  const nb = Math.max(c > SAL_LO ? salHist[c - 1].cur : -200, c < SAL_HI ? salHist[c + 1].cur : -200);
+  if (cur - nb < 4) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
+  if (st.hp.filter(v => v > noise + K.snr - 4).length < 2) return false;   // de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota)
+  if (!anyOct && c - 12 >= SAL_LO) { const L = salHist[c - 12].h; if (L[L.length - 1] > cur + 3) return false; }   // fue la octava de abajo
+  if (appSound(c, now)) return false;
+  if (window.__dbg) console.log('strike', c, cur.toFixed(1), lo.toFixed(1), noise.toFixed(1), salMax.toFixed(1), nb.toFixed(1));
+  for (let k = c % 12 + 12; k <= SAL_HI; k += 12) if (salHist[k] && k >= SAL_LO) { salHist[k].last = now; salHist[k].h.length = 0; }   // sus octavas tambien (son sus armonicos)
+  return true;
+}
+function targetHits(ts, noise) {
+  const now = performance.now(), out = [];
+  ts.forEach(m => {
+    const cs = anyOct ? [m - 12, m, m + 12] : [m];
+    if (cs.some(c => c >= SAL_LO && c <= SAL_HI && struck(c, noise, now))) out.push(m);
+  });
+  return out;
+}
+
 const tracker = makeTracker();
 function micLoop() {
   raf = requestAnimationFrame(micLoop);
@@ -1089,7 +1159,14 @@ function micLoop() {
   // medidor: para ver que el mic si esta oyendo
   $('lvl').style.width = Math.min(100, Math.sqrt(o.level) * 260) + '%';
   if (o.ignored) $('filterTxt').textContent = 'Ignoré un sonido: ' + o.ignored;
-  if (o.note !== undefined) { $('filterTxt').textContent = 'Oí ' + esN(o.note) + oct(o.note); onNote(o.note, 'mic'); }
+  const noise = updateSalience(), ts = micTargets ? micTargets() : null;
+  if (ts) {
+    // modo objetivo: lo que esperamos lo decide el espectro; el detector viejo solo sirve para avisar notas equivocadas
+    const hits = targetHits(ts, noise);
+    if (hits.length) { lastTargetHit = performance.now(); $('filterTxt').textContent = 'Oí ' + hits.map(m => esN(m) + oct(m)).join(' + '); hits.forEach(m => onNote(m, 'mic')); }
+    else if (o.note !== undefined && !ts.some(m => same(o.note, m)) && performance.now() - lastTargetHit > 500 && o.note >= SAL_LO && o.note <= SAL_HI && struck(o.note, noise, performance.now()))
+      { $('filterTxt').textContent = 'Oí ' + esN(o.note) + oct(o.note); onNote(o.note, 'mic'); }
+  } else if (o.note !== undefined) { $('filterTxt').textContent = 'Oí ' + esN(o.note) + oct(o.note); onNote(o.note, 'mic'); }
 }
 $('micBtn').onclick = async () => {
   ensureCtx();
@@ -1098,7 +1175,7 @@ $('micBtn').onclick = async () => {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     micSrc = ctx.createMediaStreamSource(stream);
     micGain = ctx.createGain(); micGain.gain.value = sens;          // amplifica lo que oye el mic
-    micSrc.connect(micGain); micGain.connect(analyser);
+    micSrc.connect(micGain); micGain.connect(analyser); micGain.connect(specAn);
     if (!raf) micLoop();
     $('micBtn').classList.add('live'); $('micTxt').textContent = 'Escuchando';
     $('filterTxt').textContent = filtro !== 'off' ? 'Filtro de voz activo' : '';
@@ -1159,7 +1236,7 @@ function wireNav() {
   if (n) n.onclick = () => goStep(step + 1);
 }
 function goStep(i) {
-  stopAll(); clearKb();
+  stopAll(); clearKb(); micTargets = null;
   if (PLAY.id !== '1.1') i = 4;   // cancion subida: solo el reproductor
   step = Math.max(0, Math.min(STEPS.length - 1, i));
   document.body.classList.toggle('playing', step === 4);
@@ -1385,6 +1462,7 @@ function s5() {
     if (p >= 1) { endHold(); return; }
     ticker = requestAnimationFrame(tick);
   }
+  micTargets = () => { if (finished) return []; const T = playable(hold ? hold.i + 1 : idx); return T < SONG.length ? [SONG[T].m] : []; };
   onNote = (m) => {
     if (finished) return;
     const T = playable(hold ? hold.i + 1 : idx);
@@ -1808,16 +1886,20 @@ function fallHud() {
   $('fSpd').textContent = Math.round(F.speed * 100) + '% · ' + Math.round(F.bpm * F.speed) + ' bpm';
 }
 const pickHand = v => { F.hand = v; fallReset(); };
+// notas que puedes tocar ahora: en "Esperarme", el acorde que viene (se vale un poquito antes)
+function fallCands() {
+  if (!F.playing || F.hand === 'none') return [];
+  if (F.wait) { const tg = F.notes.find(n => !n.st && mine(n)); return tg && tg.t - F.pos < .6 ? F.notes.filter(n => !n.st && mine(n) && Math.abs(n.t - tg.t) < .02) : []; }
+  return F.notes.filter(n => !n.st && mine(n) && Math.abs(n.t - F.pos) <= .5);
+}
 function fallNote(m, src) {
-  if (src === 'mic' && F.notes.some(n => n.st === 3 && n.m % 12 === m % 12 && F.pos - n.t < .8 * F.speed && F.pos >= n.t)) return; // es la mano que toca la app
-  if (src !== 'mic') tone(m, .6, undefined, .8);
+  if (src !== 'mic') { recentAuto.push({ m, t: performance.now() }); tone(m, .6, undefined, .8); }
   F.flash[m] = { t: performance.now(), ok: false };
   if (!F.playing || F.hand === 'none') return;
-  const win = F.wait ? .05 : .5;
-  const c = F.notes.filter(n => !n.st && mine(n) && n.t <= F.pos + win && n.t >= F.pos - .5);
+  const c = fallCands();
   const hit = c.find(n => same(m, n.m));
   if (hit) {
-    c.filter(n => Math.abs(n.t - hit.t) < .02).forEach(n => { n.st = 1; F.hits++; });  // acorde: con una nota basta
+    c.filter(n => n.m === hit.m && Math.abs(n.t - hit.t) < .02).forEach(n => { n.st = 1; F.hits++; });  // cada nota del acorde cuenta aparte
     F.flash[m].ok = true;
   } else if (c.length) F.misses++;
   fallHud();
@@ -1842,7 +1924,7 @@ function fallFrame(ts) {
     }
     F.pos += adv;
     F.notes.forEach(n => {
-      if (!n.played && n.t <= F.pos && (F.hand === 'none' || !mine(n))) { n.played = true; n.st = 3; tone(n.m, n.d * 60 / F.bpm / F.speed * .95, undefined, n.h === 'L' ? .55 : .75); }
+      if (!n.played && n.t <= F.pos && (F.hand === 'none' || !mine(n))) { n.played = true; n.st = 3; recentAuto.push({ m: n.m, t: performance.now() }); tone(n.m, n.d * 60 / F.bpm / F.speed * .95, undefined, n.h === 'L' ? .55 : .75); }
       if (!F.wait && !n.st && mine(n) && n.t < F.pos - .5) { n.st = 2; F.misses++; fallHud(); }
     });
     const end = Math.max(...F.notes.map(n => n.t + n.d));
@@ -1911,6 +1993,7 @@ function openFall() {
   fillFallSel(F.song); show('vFall');
   if (!F.song || !$('fSong').value) loadFall($('fSong').value); else if (F.song !== $('fSong').value) loadFall($('fSong').value);
   onNote = m => fallNote(m, 'mic');
+  micTargets = () => [...new Set(fallCands().map(n => n.m))];
   fallMicTxt(); F.last = 0; if (!F.raf) F.raf = requestAnimationFrame(fallFrame);
 }
 function fallStop() { if (F.raf) cancelAnimationFrame(F.raf); F.raf = 0; if (F.playing) { F.playing = false; fallOverlay('pause'); } }
@@ -1921,7 +2004,7 @@ $('fSlow').onclick = () => { F.speed = Math.max(.3, Math.round((F.speed - .1) * 
 $('fFast').onclick = () => { F.speed = Math.min(1.5, Math.round((F.speed + .1) * 10) / 10); fallHud(); };
 $('fRestart').onclick = () => fallReset();
 $('fPause').onclick = () => { if (F.playing) { F.playing = false; fallOverlay('pause'); } };
-$('fMic').onclick = async () => { await $('micBtn').onclick(); onNote = m => fallNote(m, 'mic'); fallMicTxt(); };
+$('fMic').onclick = async () => { await $('micBtn').onclick(); onNote = m => fallNote(m, 'mic'); micTargets = () => [...new Set(fallCands().map(n => n.m))]; fallMicTxt(); };
 $('fCv').addEventListener('pointerdown', fallTouch);
 seg('fHand', F.hand, pickHand);
 $('fFile').onchange = async e => {
