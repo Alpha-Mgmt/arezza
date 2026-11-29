@@ -524,6 +524,7 @@ body.playing #kbHint{display:none}
     <span class="fspeed" role="group" aria-label="Velocidad"><button id="fSlow" aria-label="Más lento">−</button><b id="fSpd">100%</b><button id="fFast" aria-label="Más rápido">+</button></span>
     <label class="fwait"><span class="switch"><input type="checkbox" id="fWait" checked aria-label="Esperarme"><i></i></span>Esperarme</label>
     <button class="btn fcal" data-calib>Calibrar</button>
+    <button class="mic" data-midi><span class="led"></span><span class="midiTxt">Piano MIDI</span></button>
     <button class="mic" id="fMic"><span class="led"></span><span id="fMicTxt">Usar micrófono</span></button>
   </div>
   <div class="fstage">
@@ -565,6 +566,7 @@ body.playing #kbHint{display:none}
     </section>
     <section class="setcard" aria-labelledby="stM"><h2 id="stM">Micrófono</h2>
       <div class="srow"><label for="setSens">Sensibilidad<small>Súbela si no te detecta algunas notas</small></label><select id="setSens" class="sel"><option value="1">Normal</option><option value="4">Alta</option><option value="12">Máxima</option></select></div>
+      <div class="srow"><span class="lbl">Piano digital (MIDI)<small id="midiState">Conecta tu piano por USB o Bluetooth y dale a Conectar</small></span><button class="btn" data-midi><span class="midiTxt">Conectar</span></button></div>
       <div class="srow"><span class="lbl">Calibrar con tu piano<small id="calState">Sin calibrar: usa los valores de fábrica</small></span><button class="btn" data-calib>Calibrar</button></div>
       <div class="srow"><label for="setFilter">Filtro de voz<small>Ignora tu voz mientras tocas</small></label><select id="setFilter" class="sel"><option value="normal">Normal</option><option value="fuerte">Fuerte</option><option value="off">Apagado</option></select></div>
       <div class="srow"><span class="lbl">Cualquier octava<small>Acepta Do aunque lo toques más agudo o grave</small></span><span class="switch"><input type="checkbox" id="setOct" aria-label="Cualquier octava"><i></i></span></div>
@@ -617,6 +619,7 @@ body.playing #kbHint{display:none}
   <div class="lbar">
     <button class="back" data-go="level" id="lsBack">← Nivel 1</button>
     <h2 id="lsTitle">1.1 · Tus primeras 5 notas</h2>
+    <button class="mic" data-midi><span class="led"></span><span class="midiTxt">Piano MIDI</span></button>
     <button class="mic" id="micBtn"><span class="led"></span><span id="micTxt">Usar micrófono</span></button>
   </div>
   <nav class="steps" id="steps" aria-label="Pasos"></nav>
@@ -745,7 +748,7 @@ function show(v) {
   window.scrollTo(0, 0);
   if (v !== 'vLesson') { stopAll(); document.body.classList.remove('playing'); if (aidsPrev !== null) { aids.names = aidsPrev; aidsPrev = null; } }
   if (v !== 'vFall' && typeof F !== 'undefined') fallStop();
-  if (v !== 'vLesson' && v !== 'vFall') micTargets = null;
+  if (v !== 'vLesson' && v !== 'vFall') { micTargets = null; micAhead = null; }
 }
 // pentagrama de la cancion final: compases desbloqueados en el color de su nivel
 let LOCK_STYLE = 'lock'; // como se ven los compases que faltan: lock | num | ghost | blur | empty
@@ -1123,6 +1126,7 @@ function makeTracker() {
 // Cuando sabemos que nota(s) esperamos, buscamos en el espectro su fundamental y armonicos,
 // y solo cuenta si su energia SUBE de golpe (un ataque nuevo). Asi una nota que sigue sonando
 // no vuelve a contar, se oyen acordes y las dos manos, y no hace falta tocar fuertisimo.
+let micAhead = null, earlyHit = {}, midiLast = -1e9;
 let specAn = null, spec = null, micTargets = null, lastTargetHit = 0, salMax = -200;
 const SAL_LO = 28, SAL_HI = 100, HIST = 12;
 const salHist = {}; for (let m = SAL_LO; m <= SAL_HI; m++) salHist[m] = { h: [], last: 0, hp: [-130, -130, -130], pkd: [0, 0, 0], up: [null, null, null, null], uh: [], cur: -200 };
@@ -1139,8 +1143,9 @@ function salience(m, binHz) {
     if (h <= 3) {
       hp[h - 1] = mx;
       // que tan "pico" es: un tono sobresale de sus vecinos; el ruido del golpe sube todo parejo
-      let nbS = 0, nbN = 0; for (const k of [b - 7, b - 6, b - 5, b + 5, b + 6, b + 7]) if (k > 0) { nbS += Math.max(-130, spec[k] || -130); nbN++; }
-      st.pkd[h - 1] = mx - nbS / nbN;
+      // vecinos a ~medio tono (no mas lejos: si no, una nota de al lado parece "ruido")
+      const k = Math.max(3, Math.round(f * .04 / binHz));
+      st.pkd[h - 1] = mx - (Math.max(-130, spec[b - k] || -130) + Math.max(-130, spec[b + k] || -130)) / 2;
     }
     if (h >= 3) up[h - 3] = mx;           // parciales altos: se apagan rapido, y con cada golpe nuevo vuelven a brincar
     if (h <= 5 && f <= 6000) sum += W[h - 1] * Math.pow(10, mx / 20);
@@ -1199,6 +1204,7 @@ function struck(c, noise, now) {
   const restrike = upN > 0 && upRise >= Math.min(3, upN);
   const onset = restrike || now - lastOnset < 200;
   const need = onset ? Math.max(1.5, T.rise * .3) : T.rise;
+  if (window.__why && window.__why.includes(c)) console.log('why', c, (now - st.last) | 0, (cur - noise).toFixed(1), (cur - lo).toFixed(1), need.toFixed(1), (cur - salMax).toFixed(1), st.hp.map((v, i) => (v - noise).toFixed(0) + ':' + st.pkd[i].toFixed(0)).join(' '));
   if (now - st.last < 220 || cur - noise < T.snr || cur - lo < need || cur < salMax - 30) return false;
   // sin golpe claro, una nota que ya sonaba tiene que volver a sonar tan fuerte como antes (si no, es el vaiven de la misma nota)
   if (!onset && cur < (st.pkB || -200) - 1.5) return false;
@@ -1206,8 +1212,8 @@ function struck(c, noise, now) {
   if (cur - nb < 3) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
   const f0 = 440 * Math.pow(2, (c - 69) / 12);
   // graves: de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota). Agudas: con la fundamental basta
-  const okH = i => st.hp[i] > Math.max(noise + T.snr - 4, cur - 20) && st.pkd[i] >= 6;
-  if (f0 < 600 ? [0, 1, 2].filter(okH).length < 2 : !(st.hp[0] > Math.max(noise + T.snr - 6, cur - 12) && st.pkd[0] >= 6)) return false;
+  const okH = i => st.hp[i] > Math.max(noise + T.snr - 4, cur - 20) && st.pkd[i] >= 4;
+  if (f0 < 600 ? [0, 1, 2].filter(okH).length < 2 : !(st.hp[0] > Math.max(noise + T.snr - 6, cur - 12) && st.pkd[0] >= 4)) return false;
   if (!anyOct && c - 12 >= SAL_LO) { const L = salHist[c - 12].h; if (L[L.length - 1] > cur + 3) return false; }   // fue la octava de abajo
   if (appSound(c, now)) return false;
   if (window.__dbg) console.log('strike', c, cur.toFixed(1), lo.toFixed(1), noise.toFixed(1), salMax.toFixed(1), nb.toFixed(1));
@@ -1247,9 +1253,15 @@ function micLoop() {
   rsHist.push(rs); if (rsHist.length > 7) rsHist.shift();
   if (rsHist.length > 3 && rs > Math.min(...rsHist.slice(0, -1)) * 1.5 && rs > 0.0004) lastOnset = performance.now();
   const noise = updateSalience(), ts = micTargets ? micTargets() : null; lastNoise = noise;
-  if (ts) {
+  if (ts && performance.now() - midiLast < 3000) { /* llega por MIDI: el micro no decide */ }
+  else if (ts) {
     // modo objetivo: lo que esperamos lo decide el espectro; el detector viejo solo sirve para avisar notas equivocadas
-    const hits = targetHits(ts, noise);
+    const hits = targetHits(ts, noise), nowT = performance.now();
+    // si la tocaste un poquito antes de que le tocara (hasta 0.7 s), tambien cuenta
+    ts.forEach(m => { if (!hits.includes(m) && earlyHit[m] && nowT - earlyHit[m] < 700) hits.push(m); });
+    hits.forEach(m => { delete earlyHit[m]; });
+    const ahead = micAhead ? micAhead().filter(m => !ts.includes(m)) : [];
+    if (ahead.length) targetHits(ahead, noise).forEach(m => { earlyHit[m] = nowT; });
     if (hits.length) { lastTargetHit = performance.now(); heard(hits.map(m => esN(m) + oct(m)).join(' + '), true); hits.forEach(m => onNote(m, 'mic')); }
     else if (o.note !== undefined && !ts.some(m => same(o.note, m)) && performance.now() - lastTargetHit > 500 && o.note >= SAL_LO && o.note <= SAL_HI && struck(o.note, noise, performance.now()))
       { heard(esN(o.note) + oct(o.note), false); onNote(o.note, 'mic'); }
@@ -1323,7 +1335,7 @@ function wireNav() {
   if (n) n.onclick = () => goStep(step + 1);
 }
 function goStep(i) {
-  stopAll(); clearKb(); micTargets = null;
+  stopAll(); clearKb(); micTargets = null; micAhead = null; earlyHit = {};
   if (PLAY.id !== '1.1') i = 4;   // cancion subida: solo el reproductor
   step = Math.max(0, Math.min(STEPS.length - 1, i));
   document.body.classList.toggle('playing', step === 4);
@@ -1550,6 +1562,7 @@ function s5() {
     ticker = requestAnimationFrame(tick);
   }
   micTargets = () => { if (finished) return []; const T = playable(hold ? hold.i + 1 : idx); return T < SONG.length ? [SONG[T].m] : []; };
+  micAhead = () => { if (finished) return []; const T = playable(playable(hold ? hold.i + 1 : idx) + 1); return T < SONG.length ? [SONG[T].m] : []; };
   onNote = (m) => {
     if (finished) return;
     const T = playable(hold ? hold.i + 1 : idx);
@@ -1977,10 +1990,16 @@ const pickHand = v => { F.hand = v; fallReset(); };
 function fallCands() {
   if (!F.playing || F.hand === 'none') return [];
   if (F.wait) { const tg = F.notes.find(n => !n.st && mine(n)); return tg && tg.t - F.pos < 2 ? F.notes.filter(n => !n.st && mine(n) && Math.abs(n.t - tg.t) < .02) : []; }
-  return F.notes.filter(n => !n.st && mine(n) && Math.abs(n.t - F.pos) <= .5);
+  return F.notes.filter(n => !n.st && mine(n) && n.t - F.pos <= 1 && F.pos - n.t <= .6);   // un tiempo antes o un poco despues
+}
+// el siguiente acorde despues del que toca ahora (para golpes que llegan un poquito antes)
+function fallAhead() {
+  const c = fallCands(); if (!c.length) return [];
+  const t0 = Math.max(...c.map(n => n.t)), nx = F.notes.find(n => !n.st && mine(n) && n.t > t0 + .02);
+  return nx ? [...new Set(F.notes.filter(n => !n.st && mine(n) && Math.abs(n.t - nx.t) < .02).map(n => n.m))] : [];
 }
 function fallNote(m, src) {
-  if (src !== 'mic') { recentAuto.push({ m, t: performance.now() }); tone(m, .6, undefined, .8); }
+  if (src === 'touch') { recentAuto.push({ m, t: performance.now() }); tone(m, .6, undefined, .8); }
   F.flash[m] = { t: performance.now(), ok: false };
   if (!F.playing || F.hand === 'none') return;
   const c = fallCands();
@@ -2012,7 +2031,7 @@ function fallFrame(ts) {
     F.pos += adv;
     F.notes.forEach(n => {
       if (!n.played && n.t <= F.pos && (F.hand === 'none' || !mine(n))) { n.played = true; n.st = 3; recentAuto.push({ m: n.m, t: performance.now(), until: performance.now() + n.d * 60000 / F.bpm / F.speed + 300 }); tone(n.m, n.d * 60 / F.bpm / F.speed * .95, undefined, n.h === 'L' ? .55 : .75); }
-      if (!F.wait && !n.st && mine(n) && n.t < F.pos - .5) { n.st = 2; F.misses++; fallHud(); }
+      if (!F.wait && !n.st && mine(n) && n.t < F.pos - .6) { n.st = 2; F.misses++; fallHud(); }
     });
     const end = Math.max(...F.notes.map(n => n.t + n.d));
     if (F.pos > end + .5) { F.done = true; F.playing = false; fallOverlay('end'); }
@@ -2080,7 +2099,7 @@ function openFall() {
   fillFallSel(F.song); show('vFall');
   if (!F.song || !$('fSong').value) loadFall($('fSong').value); else if (F.song !== $('fSong').value) loadFall($('fSong').value);
   onNote = m => fallNote(m, 'mic');
-  micTargets = () => [...new Set(fallCands().map(n => n.m))];
+  micTargets = () => [...new Set(fallCands().map(n => n.m))]; micAhead = fallAhead;
   fallMicTxt(); F.last = 0; if (!F.raf) F.raf = requestAnimationFrame(fallFrame);
 }
 function fallStop() { if (F.raf) cancelAnimationFrame(F.raf); F.raf = 0; if (F.playing) { F.playing = false; fallOverlay('pause'); } }
@@ -2091,7 +2110,7 @@ $('fSlow').onclick = () => { F.speed = Math.max(.3, Math.round((F.speed - .1) * 
 $('fFast').onclick = () => { F.speed = Math.min(1.5, Math.round((F.speed + .1) * 10) / 10); fallHud(); };
 $('fRestart').onclick = () => fallReset();
 $('fPause').onclick = () => { if (F.playing) { F.playing = false; fallOverlay('pause'); } };
-$('fMic').onclick = async () => { await $('micBtn').onclick(); onNote = m => fallNote(m, 'mic'); micTargets = () => [...new Set(fallCands().map(n => n.m))]; fallMicTxt(); };
+$('fMic').onclick = async () => { await $('micBtn').onclick(); onNote = m => fallNote(m, 'mic'); micTargets = () => [...new Set(fallCands().map(n => n.m))]; micAhead = fallAhead; fallMicTxt(); };
 $('fCv').addEventListener('pointerdown', fallTouch);
 seg('fHand', F.hand, pickHand);
 $('fFile').onchange = async e => {
@@ -2207,6 +2226,35 @@ $('calGo').onclick = async () => {
   $('calGo').hidden = false; $('calGo').textContent = 'Otra vez';
 };
 calState();
+
+// ================= piano digital por MIDI =================
+// Chrome/Edge en compu o Android. Cada tecla llega exacta, sin micro. (Safari del iPad no soporta MIDI.)
+let midiAcc = null, midiNames = [];
+function midiUI() {
+  const on = midiNames.length > 0;
+  document.querySelectorAll('[data-midi]').forEach(b => { b.classList.toggle('live', on); const t = b.querySelector('.midiTxt'); if (t) t.textContent = on ? 'Piano conectado' : 'Piano MIDI'; });
+  const st = $('midiState'); if (st) st.textContent = on ? 'Conectado: ' + midiNames.join(', ') : 'Conecta tu piano por USB o Bluetooth y dale a Conectar';
+}
+async function midiConnect() {
+  if (!navigator.requestMIDIAccess) { toast('Este navegador no soporta MIDI. En el iPad, Safari no lo tiene: usa Chrome en la compu, con el piano conectado por USB.'); return; }
+  try {
+    midiAcc = midiAcc || await navigator.requestMIDIAccess();
+    const hook = () => {
+      midiNames = [];
+      midiAcc.inputs.forEach(inp => {
+        midiNames.push(inp.name || 'Piano');
+        inp.onmidimessage = e => {
+          const [st, d1, d2] = e.data;
+          if ((st & 0xf0) === 0x90 && d2 > 0) { midiLast = performance.now(); heard(esN(d1) + oct(d1), !!(micTargets && micTargets().some(t => same(t, d1)))); onNote(d1, 'midi'); }
+        };
+      });
+      midiUI();
+    };
+    hook(); midiAcc.onstatechange = hook;
+    toast(midiNames.length ? 'Piano conectado: ' + midiNames.join(', ') : 'No encontré ningún piano. Conéctalo por USB (o Bluetooth MIDI) y vuelve a intentar.');
+  } catch (e) { toast('No me dieron permiso para usar MIDI. Revisa el permiso del navegador.'); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-midi]')) midiConnect(); });
 // ================= pantalla de ajustes =================
 function applyNotation() {
   ES.splice(0, 12, ...(SET.notation === 'letters' ? ES_LETTERS : ES_LATIN));
