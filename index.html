@@ -1853,7 +1853,7 @@ function parseMidi(B, name) {
     } else notes.push({ p: nameOf(g.m), d: quant(ioi / div), f: 0, bar: barAt(g.on) });
   });
   // las dos manos para la cascada: si hay varias pistas, la de la melodia es la derecha; si es una sola, partimos en Do central
-  const ref = bar0 * barLen, all = [];
+  const minOn = Math.min(...tracks.map(tr => Math.min(...tr.map(n => n.on)))), ref = Math.floor(minOn / barLen) * barLen, all = [];
   tracks.forEach(tr => tr.forEach(n => all.push({ m: n.m, t: (n.on - ref) / div, d: Math.max(.1, (n.off - n.on) / div), h: tracks.length > 1 ? (tr === melTr ? 'R' : 'L') : (n.m >= 60 ? 'R' : 'L') })));
   return { name, beats, beatType, fifths, notes, full: packFull(all), bpm: tempoUs ? Math.round(60e6 / tempoUs) : 0 };
 }
