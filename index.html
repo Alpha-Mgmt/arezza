@@ -444,6 +444,19 @@ body.playing #kbHint{display:none}
 .fplay svg{width:22px;height:22px}
 .fres h2{font-size:clamp(28px,4vw,44px);margin:6px 0}.fres .eyebrow{color:rgb(255 255 255/.7)}.fres p{margin:0 auto 18px}
 @media (max-width:759px){#fHand{display:grid;grid-template-columns:repeat(4,auto);max-width:100%}#fHand button{padding:8px 9px;font-size:13px}.fstage{height:calc(100vh - 330px);min-height:380px;border-radius:20px}.fctl .mic{margin-left:0}.flegend{display:none}}
+
+/* calibrar */
+.calib{position:fixed;inset:0;z-index:60;background:rgb(10 12 18/.55);display:grid;place-items:center;padding:20px}
+.calib[hidden]{display:none}
+.calbox{background:var(--surface);border-radius:28px;padding:28px;max-width:460px;width:100%;box-shadow:0 30px 80px -20px rgb(0 0 0/.5);text-align:center}
+.calbox h2{margin:6px 0 10px;font-size:clamp(26px,4vw,36px)}
+.calbox p{color:var(--muted);margin:0 0 18px}
+.caldots{display:flex;justify-content:center;gap:10px;min-height:22px;margin-bottom:20px}
+.caldots i{width:18px;height:18px;border-radius:50%;background:var(--line);transition:background .2s,transform .2s}
+.caldots i.on{background:var(--c3);transform:scale(1.15)}
+.calbtns{display:flex;justify-content:center;gap:10px}
+.fcal{padding:9px 16px!important}
+@media (min-width:760px){.fctl .fcal{margin-left:auto}.fctl .fcal+.mic{margin-left:0}}
 </style>
 
 <nav class="side" aria-label="Menú principal">
@@ -503,6 +516,7 @@ body.playing #kbHint{display:none}
     <span class="seg" id="fHand" role="group" aria-label="Qué mano tocas"><button data-v="R">Derecha</button><button data-v="L">Izquierda</button><button data-v="B">Las dos</button><button data-v="none">Solo escuchar</button></span>
     <span class="fspeed" role="group" aria-label="Velocidad"><button id="fSlow" aria-label="Más lento">−</button><b id="fSpd">100%</b><button id="fFast" aria-label="Más rápido">+</button></span>
     <label class="fwait"><span class="switch"><input type="checkbox" id="fWait" checked aria-label="Esperarme"><i></i></span>Esperarme</label>
+    <button class="btn fcal" data-calib>Calibrar</button>
     <button class="mic" id="fMic"><span class="led"></span><span id="fMicTxt">Usar micrófono</span></button>
   </div>
   <div class="fstage">
@@ -513,6 +527,17 @@ body.playing #kbHint{display:none}
     <div class="fover" id="fOver"></div>
   </div>
 </main>
+
+<!-- CALIBRAR -->
+<div class="calib" id="calib" hidden role="dialog" aria-modal="true" aria-labelledby="calT">
+  <div class="calbox">
+    <div class="eyebrow">Calibrar con tu piano</div>
+    <h2 id="calT">Vamos a escuchar tu piano</h2>
+    <p id="calP">Te voy a pedir silencio 2 segundos y luego 4 notas, de la más grave a la más aguda. Toca cada una 3 veces, normal, como cuando practicas.</p>
+    <div class="caldots" id="calDots"></div>
+    <div class="calbtns"><button class="btn" id="calCancel">Cancelar</button><button class="btn primary" id="calGo">Empezar</button></div>
+  </div>
+</div>
 
 <!-- AJUSTES -->
 <main class="view wrap" id="vSettings" hidden>
@@ -530,7 +555,8 @@ body.playing #kbHint{display:none}
       <p class="credit">Piano grabado: Salamander Grand Piano, de Alexander Holm (CC BY 3.0).</p>
     </section>
     <section class="setcard" aria-labelledby="stM"><h2 id="stM">Micrófono</h2>
-      <div class="srow"><label for="setSens">Sensibilidad<small>Súbela si tienes que tocar muy fuerte</small></label><select id="setSens" class="sel"><option value="1">Normal</option><option value="4">Alta</option><option value="12">Máxima</option></select></div>
+      <div class="srow"><label for="setSens">Sensibilidad<small>Súbela si no te detecta algunas notas</small></label><select id="setSens" class="sel"><option value="1">Normal</option><option value="4">Alta</option><option value="12">Máxima</option></select></div>
+      <div class="srow"><span class="lbl">Calibrar con tu piano<small id="calState">Sin calibrar: usa los valores de fábrica</small></span><button class="btn" data-calib>Calibrar</button></div>
       <div class="srow"><label for="setFilter">Filtro de voz<small>Ignora tu voz mientras tocas</small></label><select id="setFilter" class="sel"><option value="normal">Normal</option><option value="fuerte">Fuerte</option><option value="off">Apagado</option></select></div>
       <div class="srow"><span class="lbl">Cualquier octava<small>Acepta Do aunque lo toques más agudo o grave</small></span><span class="switch"><input type="checkbox" id="setOct" aria-label="Cualquier octava"><i></i></span></div>
     </section>
@@ -1092,7 +1118,6 @@ let specAn = null, spec = null, micTargets = null, lastTargetHit = 0, salMax = -
 const SAL_LO = 28, SAL_HI = 100, HIST = 12;
 const salHist = {}; for (let m = SAL_LO; m <= SAL_HI; m++) salHist[m] = { h: [], last: 0, hp: [-130, -130, -130], cur: -200 };
 const recentAuto = [];   // notas que toca la app (para no confundirlas con las tuyas)
-const DET_K = { 1: { snr: 20, rise: 6 }, 4: { snr: 15, rise: 5 }, 12: { snr: 11, rise: 4 } };
 function salience(m, binHz) {
   const f0 = 440 * Math.pow(2, (m - 69) / 12), W = [1, .85, .65, .5, .4], hp = salHist[m].hp;
   let sum = 0;
@@ -1115,6 +1140,7 @@ function updateSalience() {
   salMax = -200;
   for (let m = SAL_LO; m <= SAL_HI; m++) {
     const st = salHist[m], v = salience(m, binHz); st.cur = v; if (v > salMax) salMax = v;
+    st.pkB = st.pk; st.pk = Math.max(v, (st.pk || -200) - .05);   // lo mas fuerte que ha sonado (se olvida ~3 dB por segundo)
     if (now - st.last < 250) continue;          // justo despues de un ataque no juntamos historia (el ataque sigue entrando a la ventana)
     st.h.push(v); if (st.h.length > HIST) st.h.shift();
   }
@@ -1123,19 +1149,42 @@ function updateSalience() {
 // la app toco hace poco una nota cuyo sonido se parece a esta (misma nota u octavas/quintas arriba)?
 function appSound(c, now) {
   for (let i = recentAuto.length - 1; i >= 0; i--) {
-    const a = recentAuto[i]; if (now - a.t > 350) { recentAuto.splice(0, i + 1); break; }
-    if ([0, 12, 19, 24, 28, 31].includes(c - a.m)) return true;
+    const a = recentAuto[i];
+    if (now > (a.until || a.t + 350)) { recentAuto.splice(i, 1); continue; }
+    if ([0, 12, 19, 24, 28, 31].includes(c - a.m)) return true;   // mientras siga sonando lo que toca la app
   }
   return false;
 }
+// umbrales por nota: los de la calibracion (si la hiciste) o los de fabrica; "Sensibilidad" los afloja
+const SENS_MUL = { 1: 1, 4: .8, 12: .62 };
+function detThr(m) {
+  const mul = SENS_MUL[sens] || .8, C = SET.cal;
+  let snr = 20, rise = 4.5;
+  if (C && C.length) {
+    const P = C.slice().sort((a, b) => a.m - b.m);
+    let a = P[0], b = P[P.length - 1];
+    for (let i = 0; i < P.length - 1; i++) if (m >= P[i].m && m <= P[i + 1].m) { a = P[i]; b = P[i + 1]; }
+    const k = b.m === a.m ? 0 : Math.max(0, Math.min(1, (m - a.m) / (b.m - a.m)));
+    snr = Math.max(6, Math.min(24, (a.snr + (b.snr - a.snr) * k) * .45));
+    rise = Math.max(4.5, Math.min(8, (a.rise + (b.rise - a.rise) * k) * .45));
+  } else if (m >= 76) { snr = 15; rise = 4; }          // agudas: suenan menos en el micro
+  return { snr: snr * mul, rise: rise * mul };
+}
+let rsHist = [], lastNoise = -130;
 function struck(c, noise, now) {
   const st = salHist[c]; if (!st || st.h.length < 4) return false;
-  const K = DET_K[sens] || DET_K[4], H = st.h, cur = st.cur;
-  const lo = Math.max(noise, Math.min(...H.slice(-8, -1)));   // subida rapida (~120 ms): un ataque, no el vaivén lento de una nota que sigue sonando
-  if (now - st.last < 250 || cur - noise < K.snr || cur - lo < K.rise || cur < salMax - 14) return false;
+  const T = detThr(c), H = st.h, cur = st.cur;
+  const lo = Math.max(noise, Math.min(...H.slice(-8, -1)));   // subida rapida (~120 ms): un ataque, no el vaiven lento de una nota que sigue sonando
+  // si acaba de haber un golpe de tecla, basta con que suba un poquito (la misma nota otra vez, mientras la anterior sigue sonando)
+  const need = now - lastOnset < 200 ? Math.max(1.5, T.rise * .3) : T.rise;
+  if (now - st.last < 220 || cur - noise < T.snr || cur - lo < need || cur < salMax - 30) return false;
+  // sin golpe claro, una nota que ya sonaba tiene que volver a sonar tan fuerte como antes (si no, es el vaiven de la misma nota)
+  if (now - lastOnset >= 200 && cur < (st.pkB || -200) - 1.5) return false;
   const nb = Math.max(c > SAL_LO ? salHist[c - 1].cur : -200, c < SAL_HI ? salHist[c + 1].cur : -200);
-  if (cur - nb < 4) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
-  if (st.hp.filter(v => v > noise + K.snr - 4).length < 2) return false;   // de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota)
+  if (cur - nb < 3) return false;        // tiene que ser un tono, no ruido (el golpe del martillo sube todo parejo)
+  const f0 = 440 * Math.pow(2, (c - 69) / 12);
+  // graves: de sus 3 primeros armonicos deben sonar 2 (si no, es el armonico de otra nota). Agudas: con la fundamental basta
+  if (f0 < 600 ? st.hp.filter(v => v > Math.max(noise + T.snr - 4, cur - 20)).length < 2 : st.hp[0] < Math.max(noise + T.snr - 6, cur - 12)) return false;
   if (!anyOct && c - 12 >= SAL_LO) { const L = salHist[c - 12].h; if (L[L.length - 1] > cur + 3) return false; }   // fue la octava de abajo
   if (appSound(c, now)) return false;
   if (window.__dbg) console.log('strike', c, cur.toFixed(1), lo.toFixed(1), noise.toFixed(1), salMax.toFixed(1), nb.toFixed(1));
@@ -1145,7 +1194,9 @@ function struck(c, noise, now) {
 function targetHits(ts, noise) {
   const now = performance.now(), out = [];
   ts.forEach(m => {
-    const cs = anyOct ? [m - 12, m, m + 12] : [m];
+    // octava de arriba solo si la nota misma no esta sonando (si no, es su propio armonico que sube y baja)
+    const own = salHist[m] && salHist[m].hp[0] > noise + detThr(m).snr - 6;
+    const cs = anyOct ? (own ? [m - 12, m] : [m - 12, m, m + 12]) : [m];
     if (cs.some(c => c >= SAL_LO && c <= SAL_HI && struck(c, noise, now))) out.push(m);
   });
   return out;
@@ -1159,7 +1210,12 @@ function micLoop() {
   // medidor: para ver que el mic si esta oyendo
   $('lvl').style.width = Math.min(100, Math.sqrt(o.level) * 260) + '%';
   if (o.ignored) $('filterTxt').textContent = 'Ignoré un sonido: ' + o.ignored;
-  const noise = updateSalience(), ts = micTargets ? micTargets() : null;
+  // golpe de tecla: la energia de los ultimos 20 ms brinca sobre el promedio
+  // (usamos la diferencia entre muestras: realza lo agudo, el golpe del martillo; una nota que ya suena casi no tiene)
+  let rs = 0; for (let i = buf.length - 1024; i < buf.length; i++) { const d = buf[i] - buf[i - 1]; rs += d * d; } rs = Math.sqrt(rs / 1024);
+  rsHist.push(rs); if (rsHist.length > 7) rsHist.shift();
+  if (rsHist.length > 3 && rs > Math.min(...rsHist.slice(0, -1)) * 1.5 && rs > 0.0004) lastOnset = performance.now();
+  const noise = updateSalience(), ts = micTargets ? micTargets() : null; lastNoise = noise;
   if (ts) {
     // modo objetivo: lo que esperamos lo decide el espectro; el detector viejo solo sirve para avisar notas equivocadas
     const hits = targetHits(ts, noise);
@@ -1924,7 +1980,7 @@ function fallFrame(ts) {
     }
     F.pos += adv;
     F.notes.forEach(n => {
-      if (!n.played && n.t <= F.pos && (F.hand === 'none' || !mine(n))) { n.played = true; n.st = 3; recentAuto.push({ m: n.m, t: performance.now() }); tone(n.m, n.d * 60 / F.bpm / F.speed * .95, undefined, n.h === 'L' ? .55 : .75); }
+      if (!n.played && n.t <= F.pos && (F.hand === 'none' || !mine(n))) { n.played = true; n.st = 3; recentAuto.push({ m: n.m, t: performance.now(), until: performance.now() + n.d * 60000 / F.bpm / F.speed + 300 }); tone(n.m, n.d * 60 / F.bpm / F.speed * .95, undefined, n.h === 'L' ? .55 : .75); }
       if (!F.wait && !n.st && mine(n) && n.t < F.pos - .5) { n.st = 2; F.misses++; fallHud(); }
     });
     const end = Math.max(...F.notes.map(n => n.t + n.d));
@@ -2019,6 +2075,72 @@ $('fFile').onchange = async e => {
   } catch (err) { toast(err.message || 'No pude leer ese archivo.'); }
 };
 
+
+// ================= calibrar con tu piano =================
+// silencio 2 s, luego Do3, Do4, Do5 y Do6 tres veces cada una: medimos que tan fuerte y que tan de golpe
+// le llega cada registro al micro, y de ahi salen los umbrales de cada nota
+const CAL_NOTES = [48, 60, 72, 84];
+let calRun = 0;
+const calWait = ms => new Promise(r => setTimeout(r, ms));
+function calState() { $('calState').textContent = SET.cal && SET.cal.length ? 'Calibrado con tu piano ✓' : 'Sin calibrar: usa los valores de fábrica'; }
+function calClose() { calRun++; $('calib').hidden = true; }
+document.addEventListener('click', e => { if (e.target.closest('[data-calib]')) calOpen(); });
+function calOpen() {
+  $('calT').textContent = 'Vamos a escuchar tu piano';
+  $('calP').textContent = 'Te voy a pedir silencio 2 segundos y luego 4 notas, de la más grave a la más aguda. Toca cada una 3 veces, normal, como cuando practicas.';
+  $('calDots').innerHTML = ''; $('calGo').hidden = false; $('calGo').textContent = 'Empezar'; $('calCancel').textContent = 'Cancelar';
+  $('calib').hidden = false;
+}
+$('calCancel').onclick = calClose;
+$('calGo').onclick = async () => {
+  const run = ++calRun; $('calGo').hidden = true;
+  ensureCtx();
+  if (!stream) { await $('micBtn').onclick(); if (typeof fallMicTxt === 'function') fallMicTxt(); }
+  if (!stream) { $('calP').textContent = 'No pude abrir el micrófono. Revisa el permiso del navegador y vuelve a intentar.'; return; }
+  const saveTargets = micTargets; micTargets = null;
+  $('calT').textContent = 'Silencio…'; $('calP').textContent = 'No toques nada 2 segundos.'; $('calDots').innerHTML = '';
+  await calWait(2200); if (run !== calRun) { micTargets = saveTargets; return; }
+  const res = [];
+  for (const m of CAL_NOTES) {
+    $('calT').textContent = 'Toca ' + esN(m) + oct(m);
+    $('calP').textContent = 'Tres veces, con calma. ' + (m === 60 ? 'Es el Do de en medio del piano.' : m < 60 ? 'Una octava abajo del Do de en medio.' : (m - 60) / 12 === 1 ? 'Una octava arriba del Do de en medio.' : 'Dos octavas arriba del Do de en medio.');
+    $('calDots').innerHTML = '<i></i><i></i><i></i>';
+    const hits = []; let last = 0, pend = null; const t0 = performance.now();
+    await new Promise(done => {
+      (function loop() {
+        if (run !== calRun) return done();
+        const now = performance.now(), st = salHist[m], H = st.h, cur = st.cur, noise = lastNoise;
+        if (pend) {                                 // seguimos el ataque 250 ms para medir hasta donde llega
+          pend.peak = Math.max(pend.peak, cur);
+          if (now - pend.t > 250) { hits.push({ snr: pend.peak - noise, rise: pend.peak - pend.lo }); pend = null; $('calDots').children[hits.length - 1].classList.add('on'); }
+        } else if (H.length > 8 && now - last > 400) {
+          const lo = Math.max(noise, Math.min(...H.slice(-9, -1)));
+          if (cur - lo >= 3 && cur - noise >= 5) { last = now; pend = { t: now, lo, peak: cur }; }
+        }
+        if (hits.length >= 3 || now - t0 > 12000) return done();
+        requestAnimationFrame(loop);
+      })();
+    });
+    if (run !== calRun) { micTargets = saveTargets; return; }
+    if (hits.length) {
+      const med = k => hits.map(h => h[k]).sort((a, b) => a - b)[hits.length >> 1];
+      res.push({ m, snr: +med('snr').toFixed(1), rise: +med('rise').toFixed(1) });
+    }
+    await calWait(500);
+  }
+  micTargets = saveTargets;
+  if (res.length >= 2) {
+    SET.cal = res; saveSet(); calState();
+    $('calT').textContent = '¡Listo! ✓';
+    $('calP').textContent = 'Ya ajusté cada registro a tu piano y tu micrófono.' + (res.length < CAL_NOTES.length ? ' Algunas notas no las oí; para esas uso los valores de fábrica.' : '') + ' Si cambias de lugar o de micrófono, vuelve a calibrar.';
+  } else {
+    $('calT').textContent = 'No te oí bien';
+    $('calP').textContent = 'Acerca el iPad o la compu al piano, sube la Sensibilidad y vuelve a intentar.';
+  }
+  $('calDots').innerHTML = ''; $('calCancel').textContent = 'Cerrar';
+  $('calGo').hidden = false; $('calGo').textContent = 'Otra vez';
+};
+calState();
 // ================= pantalla de ajustes =================
 function applyNotation() {
   ES.splice(0, 12, ...(SET.notation === 'letters' ? ES_LETTERS : ES_LATIN));
